@@ -2,6 +2,7 @@
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import TabView from "primevue/tabview";
 import TabPanel from "primevue/tabpanel";
+import Button from "primevue/button";
 
 import { useSDK } from "@/plugins/sdk";
 import type { Session } from "@/types";
@@ -25,7 +26,34 @@ const responseContainerEl = ref<HTMLElement | undefined>(undefined);
 const responseEditorElement = ref<HTMLElement | undefined>(undefined);
 const visibilityObserver = ref<IntersectionObserver | undefined>(undefined);
 const sizeObserver = ref<ResizeObserver | undefined>(undefined);
-const { setEditorView, setRequestEditorRef, pushRequestFromSession, eventBus, clearEditor } = useRequestEditorStore();
+const { setEditorView, setRequestEditorRef, pushRequestFromSession, eventBus, clearEditor, setResponseEditorView } = useRequestEditorStore();
+
+const openResponseSearch = async () => {
+  if (responseEditorElement.value === undefined) return;
+
+  try {
+    const editorView = (
+      responseEditorElement.value as HTMLElement & {
+        getEditorView?: () => any;
+      }
+    ).getEditorView?.();
+
+    if (editorView) {
+      // Try to dynamically import and open search panel
+      try {
+        const { openSearchPanel } = await import('@codemirror/search');
+        openSearchPanel(editorView);
+      } catch (error) {
+        console.warn("[Sequencer] Search panel not available:", error);
+        sdk.window.showToast("Search functionality not available in this editor", {
+          variant: "warning"
+        });
+      }
+    }
+  } catch (e) {
+    console.error("[Sequencer] Failed to open response search:", e);
+  }
+};
 
 const handleActivation = () => {
   // Called when the page becomes visible/focused or container resizes
@@ -167,6 +195,9 @@ const initializeResponseEditor = () => {
   if (responseContainerEl.value === undefined) return;
 
   try {
+    // Clear any previous editor view reference
+    setResponseEditorView(undefined);
+
     // Check if SDK has httpResponseEditor method
     const responseEditor = (sdk.ui as any).httpResponseEditor?.();
     if (!responseEditor) {
@@ -180,7 +211,35 @@ const initializeResponseEditor = () => {
     responseEditorElement.value = element;
 
     nextTick(() => {
-      updateResponseEditorContent();
+      // Try to attach the response editor view to the store
+      const tryAttachResponseView = (attempt = 0) => {
+        try {
+          const view = (
+            element as HTMLElement & {
+              getEditorView?: () => {
+                state: { doc: { length: number; toString: () => string } };
+                dispatch: (tr: any) => void;
+              };
+            }
+          ).getEditorView?.();
+          if (view) {
+            setResponseEditorView(view as any);
+            updateResponseEditorContent();
+            return;
+          }
+        } catch (e) {
+          // ignore and retry
+        }
+        if (attempt < 8) {
+          setTimeout(() => tryAttachResponseView(attempt + 1), 24);
+        } else {
+          console.warn("[Sequencer] Response editor view not available after retries");
+          // Still try to update content even if we couldn't attach the view
+          updateResponseEditorContent();
+        }
+      };
+
+      tryAttachResponseView(0);
     });
   } catch (e) {
     console.warn("[Sequencer] Failed to initialize response editor:", e);
@@ -295,6 +354,9 @@ onUnmounted(() => {
   // Clear the shared reference when the component is destroyed
   try {
     setEditorView(undefined);
+  } catch {}
+  try {
+    setResponseEditorView(undefined);
   } catch {}
   try {
     setRequestEditorRef(undefined);
@@ -458,12 +520,26 @@ watch(
         }"
       >
         <TabPanel
-          header="Response"
           :pt="{
             root: { class: 'h-full' },
             content: { class: 'h-full p-0' },
           }"
         >
+          <template #header>
+            <div class="flex items-center gap-2">
+              <span>Response</span>
+              <Button
+                icon="fas fa-search"
+                size="small"
+                text
+                rounded
+                severity="secondary"
+                class="w-6 h-6"
+                @click.stop="openResponseSearch"
+                v-tooltip.top="'Search (Ctrl+F)'"
+              />
+            </div>
+          </template>
           <div
             ref="responseContainerEl"
             class="h-full overflow-hidden response-editor-container"

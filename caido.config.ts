@@ -11,10 +11,10 @@ const id = "sequencer";
 export default defineConfig({
   id,
   name: "Sequencer",
-  description: "Token randomness analyzer - like Burp Sequencer but improved",
-  version: "0.0.0",
+  description: "Token randomness analyzer - like Burp Sequencer",
+  version: "0.0.1",
   author: {
-    name: "Caido Labs Inc.",
+    name: "w2xim3",
     email: "dev@caido.io",
     url: "https://caido.io",
   },

@@ -11,6 +11,7 @@ export type EditorViewLike = {
 
 const editorViewRef = ref<EditorViewLike | undefined>(undefined);
 const requestEditorRef = ref<HTMLElement | undefined>(undefined);
+const responseEditorViewRef = ref<EditorViewLike | undefined>(undefined);
 
 // Readiness + pending buffer to avoid races
 const lastSessionReadyRef = ref<boolean>(false);
@@ -57,6 +58,33 @@ export function useRequestEditorStore() {
     if (!view) return;
     try {
       // Collapse selection at current head by setting an empty range at 0
+      view.dispatch({ selection: { anchor: 0, head: 0 }, scrollIntoView: false });
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  // Response editor methods
+  const setResponseEditorView = (view: EditorViewLike | undefined) => {
+    responseEditorViewRef.value = view;
+  };
+
+  const getResponseEditorView = () => responseEditorViewRef.value;
+
+  const setResponseSelection = (from: number, to: number, scrollIntoView = true) => {
+    const view = responseEditorViewRef.value;
+    if (!view) return;
+    try {
+      view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView });
+    } catch (e) {
+      console.warn("[Sequencer] Failed to set selection on response editor:", e);
+    }
+  };
+
+  const clearResponseSelection = () => {
+    const view = responseEditorViewRef.value;
+    if (!view) return;
+    try {
       view.dispatch({ selection: { anchor: 0, head: 0 }, scrollIntoView: false });
     } catch (e) {
       // ignore
@@ -114,11 +142,16 @@ export function useRequestEditorStore() {
   };
 
   return {
-    // core
+    // core (request editor)
     setEditorView,
     getEditorView,
     setSelection,
     clearSelection,
+    // response editor
+    setResponseEditorView,
+    getResponseEditorView,
+    setResponseSelection,
+    clearResponseSelection,
     // editor element/content helpers
     setRequestEditorRef,
     updateEditorContent,

@@ -35,8 +35,8 @@ const manualTokens = ref("");
 const loading = ref(false);
 const pollInterval = ref<number | undefined>(undefined);
 
-// Bridge to the request editor for regex highlighting
-const { getEditorView, setSelection, clearSelection } = useRequestEditorStore();
+// Bridge to the response editor for regex highlighting
+const { getResponseEditorView, setResponseSelection, clearResponseSelection } = useRequestEditorStore();
 
 const extractionMethods = [
   { label: "Regular Expression", value: "regex" },
@@ -229,16 +229,16 @@ watch(isReplaying, (running) => {
 const updateRegexSelection = () => {
   try {
     if (extractionMethod.value !== "regex") {
-      clearSelection();
+      clearResponseSelection();
       return;
     }
 
     const pattern = extractionPattern.value ?? "";
     // Use the response text for regex matching (extraction is done on response)
-    const editorView = getEditorView?.();
+    const editorView = getResponseEditorView?.();
     const text = editorView?.state?.doc?.toString?.() ?? props.session?.storedResponse?.rawResponse ?? "";
     if (!pattern || !text) {
-      clearSelection();
+      clearResponseSelection();
       return;
     }
 
@@ -257,14 +257,14 @@ const updateRegexSelection = () => {
         re = new RegExp(pattern, "g");
       } catch (e) {
         // invalid regex, clear selection
-        clearSelection();
+        clearResponseSelection();
         return;
       }
     }
 
     const match: any = re.exec(text);
     if (!match || match.index === undefined) {
-      clearSelection();
+      clearResponseSelection();
       return;
     }
 
@@ -310,10 +310,10 @@ const updateRegexSelection = () => {
       }
     }
 
-    setSelection(from, to, true);
+    setResponseSelection(from, to, true);
   } catch (e) {
     // be safe — do not break UI
-    clearSelection();
+    clearResponseSelection();
   }
 };
 
