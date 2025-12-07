@@ -403,7 +403,7 @@ watch(
         class="text-sm font-semibold text-surface-200 flex items-center gap-2"
       >
         <i class="fas fa-exchange-alt text-primary-400"></i>
-        Réponse & Requête
+        Response & Request
       </h2>
       <div v-if="session?.storedRequest" class="flex items-center gap-2">
         <span
@@ -428,7 +428,7 @@ watch(
     >
       <div class="text-center text-surface-500">
         <i class="fas fa-arrow-left text-2xl mb-2"></i>
-        <p class="text-sm">Sélectionnez ou créez une session</p>
+        <p class="text-sm">Select or create a session</p>
       </div>
     </div>
 
@@ -438,9 +438,9 @@ watch(
     >
       <div class="text-center text-surface-500">
         <i class="fas fa-paper-plane text-2xl mb-2"></i>
-        <p class="text-sm">Aucune requête</p>
+        <p class="text-sm">No request</p>
         <p class="text-xs mt-1">
-          Clic droit sur une requête → "Send to Sequencer"
+          Right-click on a request → "Send to Sequencer"
         </p>
       </div>
     </div>
@@ -458,7 +458,7 @@ watch(
         }"
       >
         <TabPanel
-          header="Réponse"
+          header="Response"
           :pt="{
             root: { class: 'h-full' },
             content: { class: 'h-full p-0' },
@@ -471,7 +471,7 @@ watch(
         </TabPanel>
 
         <TabPanel
-          header="Requête"
+          header="Request"
           :pt="{
             root: { class: 'h-full' },
             content: { class: 'h-full p-0' },

@@ -39,9 +39,9 @@ const pollInterval = ref<number | undefined>(undefined);
 const { getEditorView, setSelection, clearSelection } = useRequestEditorStore();
 
 const extractionMethods = [
-  { label: "Expression Régulière", value: "regex" },
+  { label: "Regular Expression", value: "regex" },
   { label: "Cookie", value: "cookie" },
-  { label: "Header HTTP", value: "header" },
+  { label: "HTTP Header", value: "header" },
   { label: "Position (start-end)", value: "position" },
   { label: "JSONPath", value: "jsonpath" },
 ];
@@ -96,7 +96,7 @@ const commonRegexPatterns = [
     value: "csrf[_-]?token[\"']?\\s*[:=]\\s*[\"']?([^\"'&\\s]+)",
   },
   {
-    label: "Token générique",
+    label: "Generic Token",
     value: "token[\"']?\\s*[:=]\\s*[\"']?([^\"'&\\s]+)",
   },
 ];
@@ -147,15 +147,15 @@ const patternPlaceholder = computed(() => {
 const patternHelp = computed(() => {
   switch (extractionMethod.value) {
     case "regex":
-      return `Groupe de capture () pour extraire le token de la réponse. ${commonRegexPatterns.length} patterns suggérés.`;
+      return `Capture group () to extract token from response. ${commonRegexPatterns.length} suggested patterns.`;
     case "cookie":
-      return `${availableCookies.value.length} cookies (Set-Cookie) détectés dans la réponse.`;
+      return `${availableCookies.value.length} cookies (Set-Cookie) detected in response.`;
     case "header":
-      return `${availableHeaders.value.length} headers disponibles dans la réponse.`;
+      return `${availableHeaders.value.length} headers available in response.`;
     case "position":
-      return "Définissez la position de début et fin dans la réponse";
+      return "Define start and end positions in the response";
     case "jsonpath":
-      return "Chemin JSONPath pour extraire le token du corps de la réponse (ex: $.data.token)";
+      return "JSONPath to extract token from response body (e.g., $.data.token)";
     default:
       return "";
   }
@@ -343,7 +343,7 @@ const saveExtractionConfig = async () => {
 
   if (result.kind === "Ok") {
     emit("update", result.value);
-    sdk.window.showToast("Configuration sauvegardée", { variant: "success" });
+    sdk.window.showToast("Configuration saved", { variant: "success" });
   } else {
     sdk.window.showToast(result.error, { variant: "error" });
   }
@@ -362,7 +362,7 @@ const startReplay = async () => {
 
   if (result.kind === "Ok") {
     emit("refresh");
-    sdk.window.showToast("Replay démarré", { variant: "success" });
+    sdk.window.showToast("Replay started", { variant: "success" });
   } else {
     sdk.window.showToast(result.error, { variant: "error" });
   }
@@ -375,7 +375,7 @@ const stopReplay = async () => {
 
   if (result.kind === "Ok") {
     emit("refresh");
-    sdk.window.showToast("Replay arrêté", { variant: "warning" });
+    sdk.window.showToast("Replay stopped", { variant: "warning" });
   } else {
     sdk.window.showToast(result.error, { variant: "error" });
   }
@@ -399,7 +399,7 @@ const addManualTokens = async () => {
   if (result.kind === "Ok") {
     manualTokens.value = "";
     emit("refresh");
-    sdk.window.showToast(`${result.value} tokens ajoutés`, {
+    sdk.window.showToast(`${result.value} tokens added`, {
       variant: "success",
     });
   } else {
@@ -416,7 +416,7 @@ const clearTokens = async () => {
 
   if (result.kind === "Ok") {
     emit("refresh");
-    sdk.window.showToast("Tokens supprimés", { variant: "success" });
+    sdk.window.showToast("Tokens cleared", { variant: "success" });
   } else {
     sdk.window.showToast(result.error, { variant: "error" });
   }
@@ -453,7 +453,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
         <TabPanel header="Extraction">
           <div class="space-y-3 p-2">
             <div>
-              <label class="block text-xs text-surface-400 mb-1">Méthode</label>
+              <label class="block text-xs text-surface-400 mb-1">Method</label>
               <Dropdown
                 v-model="extractionMethod"
                 :options="extractionMethods"
@@ -465,7 +465,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
 
             <div v-if="extractionMethod === 'regex'">
               <label class="block text-xs text-surface-400 mb-1"
-                >Patterns suggérés</label
+                >Suggested Patterns</label
               >
               <div class="flex flex-wrap gap-1 mb-2">
                 <Button
@@ -488,7 +488,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
 
             <div v-else-if="extractionMethod === 'cookie'">
               <label class="block text-xs text-surface-400 mb-1"
-                >Nom du Cookie</label
+                >Cookie Name</label
               >
               <AutoComplete
                 v-model="extractionPattern"
@@ -516,7 +516,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
 
             <div v-else-if="extractionMethod === 'header'">
               <label class="block text-xs text-surface-400 mb-1"
-                >Nom du Header</label
+                >Header Name</label
               >
               <AutoComplete
                 v-model="extractionPattern"
@@ -546,7 +546,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="block text-xs text-surface-400 mb-1"
-                    >Début</label
+                    >Start</label
                   >
                   <InputNumber
                     v-model="startPosition"
@@ -555,7 +555,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
                   />
                 </div>
                 <div>
-                  <label class="block text-xs text-surface-400 mb-1">Fin</label>
+                  <label class="block text-xs text-surface-400 mb-1">End</label>
                   <InputNumber v-model="endPosition" class="w-full" :min="0" />
                 </div>
               </div>
@@ -575,7 +575,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
             <p class="text-xs text-surface-500">{{ patternHelp }}</p>
 
             <Button
-              label="Sauvegarder"
+              label="Save"
               icon="fas fa-save"
               size="small"
               :loading="loading"
@@ -589,7 +589,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-xs text-surface-400 mb-1">
-                  Nombre de requêtes
+                  Number of Requests
                 </label>
                 <InputNumber
                   v-model="replayCount"
@@ -601,7 +601,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
               </div>
               <div>
                 <label class="block text-xs text-surface-400 mb-1">
-                  Délai (ms)
+                  Delay (ms)
                 </label>
                 <InputNumber
                   v-model="replayDelay"
@@ -615,7 +615,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
 
             <div v-if="isReplaying" class="space-y-2">
               <div class="flex items-center justify-between text-xs">
-                <span class="text-surface-400">Progression</span>
+                <span class="text-surface-400">Progress</span>
                 <span class="text-surface-200">
                   {{ session.replayStatus.completed }} /
                   {{ session.replayStatus.total }}
@@ -623,7 +623,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
                     v-if="session.replayStatus.errors > 0"
                     class="text-red-400 ml-2"
                   >
-                    ({{ session.replayStatus.errors }} erreurs)
+                    ({{ session.replayStatus.errors }} errors)
                   </span>
                 </span>
               </div>
@@ -637,7 +637,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
             <div class="flex gap-2">
               <Button
                 v-if="!isReplaying"
-                label="Démarrer Replay"
+                label="Start Replay"
                 icon="fas fa-play"
                 size="small"
                 :disabled="!canStartReplay"
@@ -645,14 +645,14 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
               />
               <Button
                 v-else
-                label="Arrêter"
+                label="Stop"
                 icon="fas fa-stop"
                 size="small"
                 severity="danger"
                 @click="stopReplay"
               />
               <Button
-                label="Vider tokens"
+                label="Clear Tokens"
                 icon="fas fa-trash"
                 size="small"
                 severity="secondary"
@@ -666,23 +666,23 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
               class="text-xs text-yellow-400 bg-yellow-900/30 p-2 rounded"
             >
               <i class="fas fa-exclamation-triangle mr-1"></i>
-              Aucune requête. Utilisez "Send to Sequencer" depuis une requête.
+              No request. Use "Send to Sequencer" from a request.
             </div>
             <div
               v-else-if="session.extractionConfig === undefined"
               class="text-xs text-yellow-400 bg-yellow-900/30 p-2 rounded"
             >
               <i class="fas fa-exclamation-triangle mr-1"></i>
-              Configurez l'extraction dans l'onglet "Extraction" d'abord.
+              Configure extraction in the "Extraction" tab first.
             </div>
           </div>
         </TabPanel>
 
-        <TabPanel header="Manuel">
+        <TabPanel header="Manual">
           <div class="space-y-3 p-2">
             <div>
               <label class="block text-xs text-surface-400 mb-1">
-                Tokens (un par ligne)
+                Tokens (one per line)
               </label>
               <Textarea
                 v-model="manualTokens"
@@ -693,7 +693,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
             </div>
 
             <Button
-              label="Ajouter"
+              label="Add"
               icon="fas fa-plus"
               size="small"
               :loading="loading"

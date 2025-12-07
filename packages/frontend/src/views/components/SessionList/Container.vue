@@ -138,7 +138,7 @@ onMounted(loadSessions);
             <i class="fas fa-paper-plane text-[8px]"></i>
           </span>
           <span v-if="session.isReplaying" class="text-green-400">
-            <i class="fas fa-circle text-[8px] animate-pulse"></i> Replay
+            <i class="fas fa-circle text-[8px] animate-pulse"></i> Running
           </span>
         </div>
       </div>
@@ -148,34 +148,34 @@ onMounted(loadSessions);
         class="text-center text-surface-500 text-sm py-8"
       >
         <i class="fas fa-inbox text-2xl mb-2"></i>
-        <p>Aucune session</p>
+        <p>No sessions</p>
         <p class="text-xs mt-1">
-          Utilisez "Send to Sequencer" depuis une requête
+          Use "Send to Sequencer" from a request
         </p>
       </div>
     </div>
 
     <Dialog
       v-model:visible="showNewDialog"
-      header="Nouvelle Session"
+      header="New Session"
       :modal="true"
       :style="{ width: '400px' }"
     >
       <div class="flex flex-col gap-3">
         <InputText
           v-model="newSessionName"
-          placeholder="Nom de la session"
+          placeholder="Session name"
           class="w-full"
           @keyup.enter="createSession"
         />
       </div>
       <template #footer>
         <Button
-          label="Annuler"
+          label="Cancel"
           severity="secondary"
           @click="showNewDialog = false"
         />
-        <Button label="Créer" :loading="loading" @click="createSession" />
+        <Button label="Create" :loading="loading" @click="createSession" />
       </template>
     </Dialog>
   </div>
