@@ -47,19 +47,22 @@ const extractionMethods = [
 ];
 
 const availableCookies = computed(() => {
-  const request = props.session?.storedRequest;
-  if (request === undefined) return [];
+  const response = props.session?.storedResponse;
+  if (response === undefined) return [];
 
   const cookies: string[] = [];
-  const cookieHeader = request.headers["Cookie"] ?? request.headers["cookie"];
+  // Look for Set-Cookie headers in the response
+  const setCookieHeader = response.headers["Set-Cookie"] ?? response.headers["set-cookie"];
 
-  if (cookieHeader !== undefined && cookieHeader.length > 0) {
-    const cookieString = cookieHeader[0];
-    const pairs = cookieString.split(";");
-    for (const pair of pairs) {
-      const [name] = pair.trim().split("=");
-      if (name !== undefined && name.length > 0 && !cookies.includes(name)) {
-        cookies.push(name);
+  if (setCookieHeader !== undefined && setCookieHeader.length > 0) {
+    for (const cookieString of setCookieHeader) {
+      // Set-Cookie format: name=value; attributes...
+      const [nameValue] = cookieString.split(";");
+      if (nameValue) {
+        const [name] = nameValue.trim().split("=");
+        if (name !== undefined && name.length > 0 && !cookies.includes(name)) {
+          cookies.push(name);
+        }
       }
     }
   }
@@ -68,11 +71,11 @@ const availableCookies = computed(() => {
 });
 
 const availableHeaders = computed(() => {
-  const request = props.session?.storedRequest;
-  if (request === undefined) return [];
+  const response = props.session?.storedResponse;
+  if (response === undefined) return [];
 
-  return Object.keys(request.headers).filter(
-    (h) => h.toLowerCase() !== "host" && h.toLowerCase() !== "content-length",
+  return Object.keys(response.headers).filter(
+    (h) => h.toLowerCase() !== "content-length" && h.toLowerCase() !== "transfer-encoding",
   );
 });
 
@@ -144,15 +147,15 @@ const patternPlaceholder = computed(() => {
 const patternHelp = computed(() => {
   switch (extractionMethod.value) {
     case "regex":
-      return `Groupe de capture () pour extraire le token. ${commonRegexPatterns.length} patterns suggérés.`;
+      return `Groupe de capture () pour extraire le token de la réponse. ${commonRegexPatterns.length} patterns suggérés.`;
     case "cookie":
-      return `${availableCookies.value.length} cookies détectés dans la requête.`;
+      return `${availableCookies.value.length} cookies (Set-Cookie) détectés dans la réponse.`;
     case "header":
-      return `${availableHeaders.value.length} headers disponibles.`;
+      return `${availableHeaders.value.length} headers disponibles dans la réponse.`;
     case "position":
       return "Définissez la position de début et fin dans la réponse";
     case "jsonpath":
-      return "Chemin JSONPath (ex: $.data.token, $.session)";
+      return "Chemin JSONPath pour extraire le token du corps de la réponse (ex: $.data.token)";
     default:
       return "";
   }
@@ -222,7 +225,7 @@ watch(isReplaying, (running) => {
   }
 });
 
-// --- Regex highlight in request editor when method is 'regex' ---
+// --- Regex highlight in response editor when method is 'regex' ---
 const updateRegexSelection = () => {
   try {
     if (extractionMethod.value !== "regex") {
@@ -231,9 +234,9 @@ const updateRegexSelection = () => {
     }
 
     const pattern = extractionPattern.value ?? "";
-    // Use the actual editor document text to avoid index drift (e.g., CRLF→LF normalization)
+    // Use the response text for regex matching (extraction is done on response)
     const editorView = getEditorView?.();
-    const text = editorView?.state?.doc?.toString?.() ?? props.session?.storedRequest?.rawRequest ?? "";
+    const text = editorView?.state?.doc?.toString?.() ?? props.session?.storedResponse?.rawResponse ?? "";
     if (!pattern || !text) {
       clearSelection();
       return;
@@ -315,7 +318,7 @@ const updateRegexSelection = () => {
 };
 
 watch(
-  [extractionMethod, extractionPattern, () => props.session?.storedRequest?.rawRequest],
+  [extractionMethod, extractionPattern, () => props.session?.storedResponse?.rawResponse],
   () => updateRegexSelection(),
   { immediate: true },
 );

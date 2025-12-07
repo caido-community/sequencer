@@ -1,7 +1,14 @@
 import type { DefineAPI, SDK } from "caido:plugin";
 import { RequestSpec } from "caido:utils";
 
-import { runAllTests } from "./statistics";
+import {
+  runAllTests,
+  generateKeyFindings,
+  calculatePredictabilityScore,
+  getSecurityRating,
+  generateRecommendation,
+  detectCharacterSet,
+} from "./statistics";
 import type {
   AnalysisResult,
   ExtractionConfig,
@@ -11,6 +18,7 @@ import type {
   Session,
   SessionSummary,
   StoredRequest,
+  StoredResponse,
   TestStatus,
   Token,
 } from "./types";
@@ -92,6 +100,7 @@ function createSession(
   sdk: SDK,
   name: string,
   requestData?: StoredRequest,
+  responseData?: StoredResponse,
 ): Result<Session> {
   const session: Session = {
     id: generateId(),
@@ -99,6 +108,7 @@ function createSession(
     createdAt: Date.now(),
     tokens: [],
     storedRequest: requestData,
+    storedResponse: responseData,
     replayConfig: {
       count: 100,
       delayMs: 0,
@@ -113,7 +123,7 @@ function createSession(
   };
 
   sessions.set(session.id, session);
-  sdk.console.log(`Session created: ${session.id}`);
+  sdk.console.log(`Session created: ${session.id}${responseData ? " (with response)" : ""}`);
 
   return { kind: "Ok", value: session };
 }
@@ -353,42 +363,66 @@ function addTokensManually(
 function runAnalysis(sdk: SDK, sessionId: string): Result<AnalysisResult> {
   const session = sessions.get(sessionId);
   if (session === undefined) {
-    return { kind: "Error", error: "Session introuvable" };
+    return { kind: "Error", error: "Session not found" };
   }
 
   if (session.tokens.length < 10) {
-    return { kind: "Error", error: "Minimum 10 tokens requis pour l'analyse" };
+    return { kind: "Error", error: "Minimum 10 tokens required for analysis" };
   }
 
   const tokenValues = session.tokens.map((t) => t.value);
   const tests = runAllTests(tokenValues);
 
-  const passCount = tests.filter((t) => t.status === "pass").length;
-  const failCount = tests.filter((t) => t.status === "fail").length;
+  // Calculate predictability score and security rating
+  const predictabilityScore = calculatePredictabilityScore(tests);
+  const securityRating = getSecurityRating(predictabilityScore);
 
+  // Generate key findings
+  const keyFindings = generateKeyFindings(tests);
+
+  // Generate recommendation
+  const recommendation = generateRecommendation(
+    predictabilityScore,
+    securityRating,
+    keyFindings,
+  );
+
+  // Determine overall status based on security rating
   let overallStatus: TestStatus = "pass";
-  if (failCount >= 2) {
+  if (securityRating === "critical" || securityRating === "weak") {
     overallStatus = "fail";
-  } else if (failCount === 1 || passCount < tests.length - 1) {
+  } else if (securityRating === "moderate") {
     overallStatus = "weak";
   }
 
+  // Calculate entropy values
   const entropyTest = tests.find((t) => t.name === "Shannon Entropy");
   const totalChars = tokenValues.join("").length;
-  const totalEntropy = (entropyTest?.value ?? 0) * totalChars;
+  const entropyPerChar = entropyTest?.value ?? 0;
+  const totalEntropy = entropyPerChar * totalChars;
+
+  // Calculate effective entropy (considering token length and charset)
+  const charSetInfo = detectCharacterSet(tokenValues);
+  const effectiveEntropy = entropyPerChar * charSetInfo.averageLength;
 
   const analysis: AnalysisResult = {
     overallStatus,
+    predictabilityScore,
+    securityRating,
     entropy: totalEntropy,
-    entropyPerChar: entropyTest?.value ?? 0,
+    entropyPerChar,
+    effectiveEntropy,
     tests,
+    keyFindings,
+    recommendation,
     tokenCount: session.tokens.length,
     analyzedAt: Date.now(),
+    characterSetInfo: charSetInfo,
   };
 
   session.analysis = analysis;
   sdk.console.log(
-    `Analysis completed for session ${sessionId}: ${overallStatus}`,
+    `Analysis completed for session ${sessionId}: ${securityRating} (score: ${predictabilityScore})`,
   );
 
   return { kind: "Ok", value: analysis };
@@ -460,12 +494,14 @@ export type {
   AnalysisResult,
   ExtractionConfig,
   ExtractionMethod,
+  KeyFinding,
   ReplayConfig,
   ReplayStatus,
   Result,
   Session,
   SessionSummary,
   StoredRequest,
+  StoredResponse,
   TestResult,
   TestStatus,
   Token,

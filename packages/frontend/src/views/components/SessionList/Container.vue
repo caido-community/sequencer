@@ -23,9 +23,14 @@ const newSessionName = ref("");
 const loading = ref(false);
 
 const loadSessions = async () => {
+  console.log("[SessionList] Loading sessions...");
   const result = await sdk.backend.getSessions();
+  console.log("[SessionList] getSessions result:", result);
   if (result.kind === "Ok") {
     sessions.value = result.value;
+    console.log("[SessionList] Sessions loaded:", sessions.value.length);
+  } else {
+    console.error("[SessionList] Failed to load sessions:", result.error);
   }
 };
 

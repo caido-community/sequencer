@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import TabView from "primevue/tabview";
+import TabPanel from "primevue/tabpanel";
 
 import { useSDK } from "@/plugins/sdk";
 import type { Session } from "@/types";
@@ -15,8 +17,12 @@ defineEmits<{
 
 const sdk = useSDK();
 
+const activeTab = ref(0); // Default to response tab (index 0, now first)
+
 const requestContainerEl = ref<HTMLElement | undefined>(undefined);
 const editorElement = ref<HTMLElement | undefined>(undefined);
+const responseContainerEl = ref<HTMLElement | undefined>(undefined);
+const responseEditorElement = ref<HTMLElement | undefined>(undefined);
 const visibilityObserver = ref<IntersectionObserver | undefined>(undefined);
 const sizeObserver = ref<ResizeObserver | undefined>(undefined);
 const { setEditorView, setRequestEditorRef, pushRequestFromSession, eventBus, clearEditor } = useRequestEditorStore();
@@ -24,11 +30,13 @@ const { setEditorView, setRequestEditorRef, pushRequestFromSession, eventBus, cl
 const handleActivation = () => {
   // Called when the page becomes visible/focused or container resizes
   ensureEditorMounted();
+  ensureResponseEditorMounted();
 };
 
 const handleRefreshEditors = () => {
   // Mirror quickssrf: when refresh event fires, ensure mounted then push content deterministically
   ensureEditorMounted();
+  ensureResponseEditorMounted();
   try {
     pushRequestFromSession(props.session);
   } catch {}
@@ -155,9 +163,83 @@ const ensureEditorMounted = () => {
   }
 };
 
+const initializeResponseEditor = () => {
+  if (responseContainerEl.value === undefined) return;
+
+  try {
+    // Check if SDK has httpResponseEditor method
+    const responseEditor = (sdk.ui as any).httpResponseEditor?.();
+    if (!responseEditor) {
+      console.warn("[Sequencer] Response editor not available in SDK");
+      return;
+    }
+
+    const element = responseEditor.getElement();
+    responseContainerEl.value.innerHTML = "";
+    responseContainerEl.value.appendChild(element);
+    responseEditorElement.value = element;
+
+    nextTick(() => {
+      updateResponseEditorContent();
+    });
+  } catch (e) {
+    console.warn("[Sequencer] Failed to initialize response editor:", e);
+  }
+};
+
+const updateResponseEditorContent = () => {
+  if (responseEditorElement.value === undefined) return;
+
+  // Use actual response if available, otherwise show placeholder
+  const responseText = props.session?.storedResponse?.rawResponse ??
+    "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nNo response captured yet. Use 'Send to Sequencer' on a request with a response.";
+
+  try {
+    const editorView = (
+      responseEditorElement.value as HTMLElement & {
+        getEditorView?: () => {
+          state: { doc: { length: number } };
+          dispatch: (transaction: {
+            changes: { from: number; to: number; insert: string };
+          }) => void;
+        };
+      }
+    ).getEditorView?.();
+
+    if (editorView !== undefined) {
+      editorView.dispatch({
+        changes: {
+          from: 0,
+          to: editorView.state.doc.length,
+          insert: responseText,
+        },
+      });
+    }
+  } catch (e) {
+    console.error("[Sequencer] Error updating response editor:", e);
+  }
+};
+
+const ensureResponseEditorMounted = () => {
+  if (!props.session?.storedRequest) return;
+
+  const needsReinit =
+    responseEditorElement.value === undefined ||
+    !responseEditorElement.value.isConnected ||
+    !responseContainerEl.value ||
+    !responseContainerEl.value.contains(responseEditorElement.value);
+
+  if (needsReinit) {
+    initializeResponseEditor();
+  } else {
+    updateResponseEditorContent();
+  }
+};
+
 onMounted(() => {
   if (props.session?.storedRequest !== undefined) {
     initializeEditor();
+    initializeResponseEditor();
   }
 
   // Subscribe to store refresh bus (quickssrf pattern)
@@ -285,6 +367,33 @@ watch(
   },
   { immediate: true },
 );
+
+// Watch for changes to the response and update the response editor
+watch(
+  () => props.session?.storedResponse,
+  (newResponse) => {
+    // Update response editor content whenever response changes
+    nextTick(() => {
+      if (newResponse !== undefined) {
+        const needsReinit =
+          responseEditorElement.value === undefined ||
+          !responseEditorElement.value.isConnected ||
+          !responseContainerEl.value ||
+          !responseContainerEl.value.contains(responseEditorElement.value);
+
+        if (needsReinit) {
+          initializeResponseEditor();
+        } else {
+          updateResponseEditorContent();
+        }
+      } else {
+        // If no response, still update to show placeholder
+        updateResponseEditorContent();
+      }
+    });
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -293,8 +402,8 @@ watch(
       <h2
         class="text-sm font-semibold text-surface-200 flex items-center gap-2"
       >
-        <i class="fas fa-paper-plane text-primary-400"></i>
-        Requête
+        <i class="fas fa-exchange-alt text-primary-400"></i>
+        Réponse & Requête
       </h2>
       <div v-if="session?.storedRequest" class="flex items-center gap-2">
         <span
@@ -336,36 +445,106 @@ watch(
       </div>
     </div>
 
-    <div
-      v-else
-      ref="requestContainerEl"
-      class="flex-1 min-h-0 overflow-hidden request-editor-container"
-    ></div>
+    <div v-else class="flex-1 min-h-0">
+      <TabView
+        v-model:activeIndex="activeTab"
+        orientation="horizontal"
+        class="h-full tab-view-container"
+        :pt="{
+          root: { class: 'h-full flex flex-col' },
+          navContainer: { class: 'flex-shrink-0' },
+          nav: { class: 'flex flex-row flex-shrink-0' },
+          panelContainer: { class: 'flex-1 min-h-0 overflow-hidden' },
+        }"
+      >
+        <TabPanel
+          header="Réponse"
+          :pt="{
+            root: { class: 'h-full' },
+            content: { class: 'h-full p-0' },
+          }"
+        >
+          <div
+            ref="responseContainerEl"
+            class="h-full overflow-hidden response-editor-container"
+          ></div>
+        </TabPanel>
+
+        <TabPanel
+          header="Requête"
+          :pt="{
+            root: { class: 'h-full' },
+            content: { class: 'h-full p-0' },
+          }"
+        >
+          <div
+            ref="requestContainerEl"
+            class="h-full overflow-hidden request-editor-container"
+          ></div>
+        </TabPanel>
+      </TabView>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.request-editor-container {
-  position: relative;
+/* Ensure TabView takes full height and uses horizontal tabs */
+.tab-view-container :deep(.p-tabview-panels) {
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
 }
 
-.request-editor-container :deep(caido-sdk-editor-http-request) {
+.tab-view-container :deep(.p-tabview-panel) {
+  height: 100%;
+  padding: 0 !important;
+}
+
+.tab-view-container :deep(.p-tabview-nav-container) {
+  display: flex;
+  flex-direction: column;
+}
+
+.tab-view-container :deep(.p-tabview-nav) {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+}
+
+.tab-view-container :deep(.p-tabview-nav-content) {
+  display: flex;
+  flex-direction: row !important;
+}
+
+.request-editor-container,
+.response-editor-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.request-editor-container :deep(caido-sdk-editor-http-request),
+.response-editor-container :deep(caido-sdk-editor-http-response) {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
+  width: 100% !important;
   height: 100% !important;
   max-height: 100% !important;
   overflow: hidden;
 }
 
-.request-editor-container :deep(.cm-editor) {
+.request-editor-container :deep(.cm-editor),
+.response-editor-container :deep(.cm-editor) {
   height: 100% !important;
   max-height: 100% !important;
 }
 
-.request-editor-container :deep(.cm-scroller) {
+.request-editor-container :deep(.cm-scroller),
+.response-editor-container :deep(.cm-scroller) {
   overflow: auto !important;
 }
 </style>

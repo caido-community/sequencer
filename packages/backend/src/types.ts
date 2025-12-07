@@ -11,15 +11,32 @@ export type TestResult = {
   threshold: number;
   status: TestStatus;
   details: string;
+  recommendation?: string;
+};
+
+export type KeyFinding = {
+  status: TestStatus;
+  message: string;
+  impact: "critical" | "high" | "medium" | "low";
 };
 
 export type AnalysisResult = {
   overallStatus: TestStatus;
+  predictabilityScore: number; // 0-100, higher = more predictable (bad)
+  securityRating: "secure" | "moderate" | "weak" | "critical";
   entropy: number;
   entropyPerChar: number;
+  effectiveEntropy: number; // Actual randomness bits
   tests: TestResult[];
+  keyFindings: KeyFinding[];
+  recommendation: string;
   tokenCount: number;
   analyzedAt: number;
+  characterSetInfo: {
+    uniqueChars: number;
+    charset: string; // "hex", "base64", "alphanumeric", "numeric", "mixed"
+    averageLength: number;
+  };
 };
 
 export type Token = {
@@ -55,6 +72,14 @@ export type StoredRequest = {
   rawRequest: string;
 };
 
+export type StoredResponse = {
+  statusCode: number;
+  statusMessage: string;
+  headers: Record<string, string[]>;
+  body?: string;
+  rawResponse: string;
+};
+
 export type ReplayConfig = {
   count: number;
   delayMs: number;
@@ -76,6 +101,7 @@ export type Session = {
   analysis?: AnalysisResult;
   extractionConfig?: ExtractionConfig;
   storedRequest?: StoredRequest;
+  storedResponse?: StoredResponse;
   replayConfig: ReplayConfig;
   replayStatus: ReplayStatus;
 };

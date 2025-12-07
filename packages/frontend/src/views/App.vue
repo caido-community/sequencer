@@ -51,17 +51,31 @@ const refreshSession = async () => {
 const handlePendingRequest = async () => {
   const pending = pendingRequestRef.value;
   if (pending !== undefined) {
+    console.log("[App] Handling pending request:", pending);
     const pathPreview =
-      pending.path.length > 30
-        ? pending.path.substring(0, 30) + "..."
-        : pending.path;
-    const name = `${pending.method} ${pending.host}${pathPreview}`;
-    const result = await sdk.backend.createSession(name, pending);
+      pending.request.path.length > 30
+        ? pending.request.path.substring(0, 30) + "..."
+        : pending.request.path;
+    const name = `${pending.request.method} ${pending.request.host}${pathPreview}`;
+    console.log("[App] Creating session with name:", name);
+
+    // Only pass response if it exists to avoid serialization issues
+    const result = pending.response !== undefined
+      ? await sdk.backend.createSession(name, pending.request, pending.response)
+      : await sdk.backend.createSession(name, pending.request);
+
+    console.log("[App] Create session result:", result);
     if (result.kind === "Ok") {
       currentSession.value = result.value;
       clearPendingRequest();
       sessionListKey.value++;
+      console.log("[App] Session created successfully, key incremented to:", sessionListKey.value);
+    } else {
+      console.error("[App] Failed to create session:", result.error);
+      sdk.window.showToast(`Failed to create session: ${result.error}`, { variant: "error" });
     }
+  } else {
+    console.log("[App] No pending request");
   }
 };
 
