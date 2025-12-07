@@ -38,6 +38,8 @@ const handleSessionSelect = async (session: Session | undefined) => {
 
 const handleSessionUpdate = (session: Session) => {
   currentSession.value = session;
+  // Refresh the session list to update indicators
+  sessionListRef.value?.loadSessions();
 };
 
 const refreshSession = async () => {

@@ -16,6 +16,8 @@ const emit = defineEmits<{
 const sdk = useSDK();
 
 const sessions = ref<SessionSummary[]>([]);
+const editingSessionId = ref<string | null>(null);
+const editingName = ref("");
 
 const loadSessions = async () => {
   console.log("[SessionList] Loading sessions...");
@@ -48,6 +50,38 @@ const deleteSession = async (id: string, event: Event) => {
       emit("select", undefined);
     }
   }
+};
+
+const startRename = (session: SessionSummary, event: Event) => {
+  event.stopPropagation();
+  editingSessionId.value = session.id;
+  editingName.value = session.name;
+};
+
+const cancelRename = () => {
+  editingSessionId.value = null;
+  editingName.value = "";
+};
+
+const saveRename = async (id: string, event: Event) => {
+  event.stopPropagation();
+  if (!editingName.value.trim()) {
+    cancelRename();
+    return;
+  }
+
+  const result = await sdk.backend.renameSession(id, editingName.value.trim());
+  if (result.kind === "Ok") {
+    await loadSessions();
+    // If this is the current session, update it
+    if (props.currentSession?.id === id) {
+      const sessionResult = await sdk.backend.getSession(id);
+      if (sessionResult.kind === "Ok") {
+        emit("select", sessionResult.value);
+      }
+    }
+  }
+  cancelRename();
 };
 
 const getStatusColor = (status: string | undefined) => {
@@ -83,10 +117,10 @@ onMounted(loadSessions);
             ? 'bg-primary-900/30 border border-primary-700'
             : 'hover:bg-surface-700 border border-transparent'
         "
-        @click="selectSession(session)"
+        @click="editingSessionId !== session.id && selectSession(session)"
       >
         <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2 min-w-0">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
             <i
               :class="[
                 getStatusIcon(session.overallStatus),
@@ -94,18 +128,56 @@ onMounted(loadSessions);
               ]"
               class="text-xs"
             ></i>
-            <span class="text-sm text-surface-200 truncate">{{
+            <input
+              v-if="editingSessionId === session.id"
+              v-model="editingName"
+              type="text"
+              class="flex-1 text-sm bg-surface-600 text-surface-200 px-2 py-1 rounded border border-primary-700 focus:outline-none focus:border-primary-500"
+              @click.stop
+              @keyup.enter="saveRename(session.id, $event)"
+              @keyup.esc="cancelRename"
+              autofocus
+            />
+            <span v-else class="text-sm text-surface-200 truncate">{{
               session.name
             }}</span>
           </div>
-          <Button
-            icon="fas fa-trash"
-            size="small"
-            severity="danger"
-            text
-            class="opacity-0 group-hover:opacity-100 transition-opacity"
-            @click="deleteSession(session.id, $event)"
-          />
+          <div class="flex items-center gap-1">
+            <template v-if="editingSessionId === session.id">
+              <Button
+                icon="fas fa-check"
+                size="small"
+                severity="success"
+                text
+                @click="saveRename(session.id, $event)"
+              />
+              <Button
+                icon="fas fa-times"
+                size="small"
+                severity="secondary"
+                text
+                @click.stop="cancelRename"
+              />
+            </template>
+            <template v-else>
+              <Button
+                icon="fas fa-edit"
+                size="small"
+                severity="secondary"
+                text
+                class="opacity-0 group-hover:opacity-100 transition-opacity"
+                @click="startRename(session, $event)"
+              />
+              <Button
+                icon="fas fa-trash"
+                size="small"
+                severity="danger"
+                text
+                class="opacity-0 group-hover:opacity-100 transition-opacity"
+                @click="deleteSession(session.id, $event)"
+              />
+            </template>
+          </div>
         </div>
         <div class="flex items-center gap-2 mt-1 text-xs text-surface-500">
           <span>{{ session.tokenCount }} tokens</span>

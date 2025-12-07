@@ -162,6 +162,18 @@ function deleteSession(sdk: SDK, sessionId: string): Result<boolean> {
   return { kind: "Ok", value: true };
 }
 
+function renameSession(sdk: SDK, sessionId: string, newName: string): Result<Session> {
+  const session = sessions.get(sessionId);
+  if (session === undefined) {
+    return { kind: "Error", error: "Session not found" };
+  }
+
+  session.name = newName;
+  sdk.console.log(`Session renamed: ${sessionId} to "${newName}"`);
+
+  return { kind: "Ok", value: session };
+}
+
 function setStoredRequest(
   sdk: SDK,
   sessionId: string,
@@ -461,6 +473,7 @@ export type API = DefineAPI<{
   getSession: typeof getSession;
   getSessions: typeof getSessions;
   deleteSession: typeof deleteSession;
+  renameSession: typeof renameSession;
   setStoredRequest: typeof setStoredRequest;
   setExtractionConfig: typeof setExtractionConfig;
   setReplayConfig: typeof setReplayConfig;
@@ -478,6 +491,7 @@ export function init(sdk: SDK<API>) {
   sdk.api.register("getSession", getSession);
   sdk.api.register("getSessions", getSessions);
   sdk.api.register("deleteSession", deleteSession);
+  sdk.api.register("renameSession", renameSession);
   sdk.api.register("setStoredRequest", setStoredRequest);
   sdk.api.register("setExtractionConfig", setExtractionConfig);
   sdk.api.register("setReplayConfig", setReplayConfig);
