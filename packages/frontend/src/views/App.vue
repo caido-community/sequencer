@@ -23,6 +23,7 @@ const requestEditorStore = useRequestEditorStore();
 
 const currentSession = ref<Session | undefined>(undefined);
 const sessionListKey = ref(0);
+const sessionListRef = ref<InstanceType<typeof SessionList> | null>(null);
 
 const handleSessionSelect = async (session: Session | undefined) => {
   currentSession.value = session;
@@ -46,6 +47,8 @@ const refreshSession = async () => {
       currentSession.value = result.value;
     }
   }
+  // Also refresh the session list to update token counts
+  sessionListRef.value?.loadSessions();
 };
 
 const handlePendingRequest = async () => {
@@ -145,8 +148,7 @@ watch(pendingRequestRef, () => {
         Sequencer
       </h1>
       <p class="text-sm text-surface-400 mt-1">
-        Analyse de la qualité aléatoire des tokens (Session ID, CSRF, Reset
-        Token)
+        Token randomness quality analysis (Session ID, CSRF, Reset Token)
       </p>
     </div>
 
@@ -163,6 +165,7 @@ watch(pendingRequestRef, () => {
         >
           <template #content>
             <SessionList
+              ref="sessionListRef"
               :key="sessionListKey"
               :current-session="currentSession"
               @select="handleSessionSelect"

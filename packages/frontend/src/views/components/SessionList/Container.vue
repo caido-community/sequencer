@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import Button from "primevue/button";
-import Dialog from "primevue/dialog";
-import InputText from "primevue/inputtext";
 import { onMounted, ref } from "vue";
 
 import { useSDK } from "@/plugins/sdk";
@@ -18,9 +16,6 @@ const emit = defineEmits<{
 const sdk = useSDK();
 
 const sessions = ref<SessionSummary[]>([]);
-const showNewDialog = ref(false);
-const newSessionName = ref("");
-const loading = ref(false);
 
 const loadSessions = async () => {
   console.log("[SessionList] Loading sessions...");
@@ -34,22 +29,8 @@ const loadSessions = async () => {
   }
 };
 
-const createSession = async () => {
-  if (newSessionName.value.trim().length === 0) return;
-
-  loading.value = true;
-  const result = await sdk.backend.createSession(newSessionName.value.trim());
-  loading.value = false;
-
-  if (result.kind === "Ok") {
-    showNewDialog.value = false;
-    newSessionName.value = "";
-    await loadSessions();
-    emit("select", result.value);
-  } else {
-    sdk.window.showToast(result.error, { variant: "error" });
-  }
-};
+// Expose loadSessions so parent can call it
+defineExpose({ loadSessions });
 
 const selectSession = async (summary: SessionSummary) => {
   const result = await sdk.backend.getSession(summary.id);
@@ -90,12 +71,6 @@ onMounted(loadSessions);
   <div class="flex flex-col h-full">
     <div class="flex items-center justify-between mb-3">
       <h2 class="text-sm font-semibold text-surface-200">Sessions</h2>
-      <Button
-        icon="fas fa-plus"
-        size="small"
-        severity="secondary"
-        @click="showNewDialog = true"
-      />
     </div>
 
     <div class="flex-1 overflow-y-auto space-y-1">
@@ -154,29 +129,5 @@ onMounted(loadSessions);
         </p>
       </div>
     </div>
-
-    <Dialog
-      v-model:visible="showNewDialog"
-      header="New Session"
-      :modal="true"
-      :style="{ width: '400px' }"
-    >
-      <div class="flex flex-col gap-3">
-        <InputText
-          v-model="newSessionName"
-          placeholder="Session name"
-          class="w-full"
-          @keyup.enter="createSession"
-        />
-      </div>
-      <template #footer>
-        <Button
-          label="Cancel"
-          severity="secondary"
-          @click="showNewDialog = false"
-        />
-        <Button label="Create" :loading="loading" @click="createSession" />
-      </template>
-    </Dialog>
   </div>
 </template>
