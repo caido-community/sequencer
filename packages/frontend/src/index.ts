@@ -203,7 +203,7 @@ export const init = (sdk: FrontendSDK) => {
         | undefined;
 
       if (ctx === undefined || ctx === null) {
-        sdk.window.showToast("Aucun contexte fourni", { variant: "error" });
+        sdk.window.showToast("No context provided", { variant: "error" });
         return;
       }
 
@@ -226,7 +226,7 @@ export const init = (sdk: FrontendSDK) => {
         );
 
         if (ctx.requests.length === 0) {
-          sdk.window.showToast("Aucune requête sélectionnée", {
+          sdk.window.showToast("No request selected", {
             variant: "error",
           });
           return;
@@ -244,10 +244,9 @@ export const init = (sdk: FrontendSDK) => {
 
           if (!requestResult.request || !requestResult.request.raw) {
             console.log("[Sequencer] Failed to fetch request data");
-            sdk.window.showToast(
-              "Impossible de récupérer les données de la requête",
-              { variant: "error" },
-            );
+            sdk.window.showToast("Unable to retrieve request data", {
+              variant: "error",
+            });
             return;
           }
 
@@ -271,7 +270,7 @@ export const init = (sdk: FrontendSDK) => {
             "[Sequencer] Error fetching request via GraphQL:",
             error,
           );
-          sdk.window.showToast("Erreur lors de la récupération de la requête", {
+          sdk.window.showToast("Error retrieving request", {
             variant: "error",
           });
           return;
@@ -328,7 +327,7 @@ export const init = (sdk: FrontendSDK) => {
         }
       } else {
         console.log("[Sequencer] Invalid context type:", ctx);
-        sdk.window.showToast("Type de contexte invalide", { variant: "error" });
+        sdk.window.showToast("Invalid context type", { variant: "error" });
         return;
       }
 
@@ -486,8 +485,8 @@ export const init = (sdk: FrontendSDK) => {
       sdk.navigation.goTo("/sequencer");
       sdk.window.showToast(
         storedResponse
-          ? "Requête et réponse envoyées au Sequencer"
-          : "Requête envoyée au Sequencer",
+          ? "Request and response sent to Sequencer"
+          : "Request sent to Sequencer",
         {
           variant: "success",
         },

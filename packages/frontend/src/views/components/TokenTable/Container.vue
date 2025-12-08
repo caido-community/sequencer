@@ -19,7 +19,7 @@ const getSourceBadge = (source: Token["source"]) => {
   const badges = {
     live: { label: "Live", class: "bg-green-900 text-green-300" },
     replay: { label: "Replay", class: "bg-blue-900 text-blue-300" },
-    manual: { label: "Manuel", class: "bg-purple-900 text-purple-300" },
+    manual: { label: "Manual", class: "bg-purple-900 text-purple-300" },
   };
   return badges[source];
 };
@@ -47,7 +47,7 @@ const truncateToken = (value: string, maxLength = 40) => {
     >
       <div class="text-center text-surface-500">
         <i class="fas fa-list text-2xl mb-2"></i>
-        <p class="text-sm">Aucune session sélectionnée</p>
+        <p class="text-sm">No session selected</p>
       </div>
     </div>
 
@@ -57,10 +57,8 @@ const truncateToken = (value: string, maxLength = 40) => {
     >
       <div class="text-center text-surface-500">
         <i class="fas fa-inbox text-2xl mb-2"></i>
-        <p class="text-sm">Aucun token collecté</p>
-        <p class="text-xs mt-1">
-          Ajoutez des tokens manuellement ou configurez la capture
-        </p>
+        <p class="text-sm">No tokens collected</p>
+        <p class="text-xs mt-1">Add tokens manually or configure capture</p>
       </div>
     </div>
 
@@ -93,7 +91,7 @@ const truncateToken = (value: string, maxLength = 40) => {
             </span>
           </template>
         </Column>
-        <Column field="capturedAt" header="Heure" style="width: 100px">
+        <Column field="capturedAt" header="Time" style="width: 100px">
           <template #body="{ data }">
             <span class="text-surface-400 text-xs">
               {{ formatDate(data.capturedAt) }}

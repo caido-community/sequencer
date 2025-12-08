@@ -461,7 +461,7 @@ const selectRegexPattern = (pattern: { label: string; value: string }) => {
     >
       <div class="text-center text-surface-500">
         <i class="fas fa-cog text-2xl mb-2"></i>
-        <p class="text-sm">Sélectionnez une session</p>
+        <p class="text-sm">Select a session</p>
       </div>
     </div>
 

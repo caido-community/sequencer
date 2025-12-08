@@ -133,7 +133,7 @@ function createSession(
 function getSession(sdk: SDK, sessionId: string): Result<Session> {
   const session = sessions.get(sessionId);
   if (session === undefined) {
-    return { kind: "Error", error: "Session introuvable" };
+    return { kind: "Error", error: "Session not found" };
   }
   return { kind: "Ok", value: session };
 }
@@ -158,7 +158,7 @@ function deleteSession(sdk: SDK, sessionId: string): Result<boolean> {
   replayAbortControllers.set(sessionId, true);
   const deleted = sessions.delete(sessionId);
   if (!deleted) {
-    return { kind: "Error", error: "Session introuvable" };
+    return { kind: "Error", error: "Session not found" };
   }
   sdk.console.log(`Session deleted: ${sessionId}`);
   return { kind: "Ok", value: true };
@@ -187,7 +187,7 @@ function setStoredRequest(
 ): Result<Session> {
   const session = sessions.get(sessionId);
   if (session === undefined) {
-    return { kind: "Error", error: "Session introuvable" };
+    return { kind: "Error", error: "Session not found" };
   }
 
   session.storedRequest = requestData;
@@ -203,7 +203,7 @@ function setExtractionConfig(
 ): Result<Session> {
   const session = sessions.get(sessionId);
   if (session === undefined) {
-    return { kind: "Error", error: "Session introuvable" };
+    return { kind: "Error", error: "Session not found" };
   }
 
   session.extractionConfig = config;
@@ -219,7 +219,7 @@ function setReplayConfig(
 ): Result<Session> {
   const session = sessions.get(sessionId);
   if (session === undefined) {
-    return { kind: "Error", error: "Session introuvable" };
+    return { kind: "Error", error: "Session not found" };
   }
 
   session.replayConfig = config;
@@ -229,19 +229,19 @@ function setReplayConfig(
 function startReplay(sdk: SDK, sessionId: string): Result<boolean> {
   const session = sessions.get(sessionId);
   if (session === undefined) {
-    return { kind: "Error", error: "Session introuvable" };
+    return { kind: "Error", error: "Session not found" };
   }
 
   if (session.storedRequest === undefined) {
-    return { kind: "Error", error: "Aucune requête stockée" };
+    return { kind: "Error", error: "No stored request" };
   }
 
   if (session.extractionConfig === undefined) {
-    return { kind: "Error", error: "Configuration d'extraction non définie" };
+    return { kind: "Error", error: "Extraction configuration not defined" };
   }
 
   if (session.replayStatus.isRunning) {
-    return { kind: "Error", error: "Replay déjà en cours" };
+    return { kind: "Error", error: "Replay already in progress" };
   }
 
   const { count, delayMs } = session.replayConfig;
@@ -331,7 +331,7 @@ function startReplay(sdk: SDK, sessionId: string): Result<boolean> {
 function stopReplay(sdk: SDK, sessionId: string): Result<boolean> {
   const session = sessions.get(sessionId);
   if (session === undefined) {
-    return { kind: "Error", error: "Session introuvable" };
+    return { kind: "Error", error: "Session not found" };
   }
 
   replayAbortControllers.set(sessionId, true);
@@ -343,7 +343,7 @@ function stopReplay(sdk: SDK, sessionId: string): Result<boolean> {
 function getReplayStatus(sdk: SDK, sessionId: string): Result<ReplayStatus> {
   const session = sessions.get(sessionId);
   if (session === undefined) {
-    return { kind: "Error", error: "Session introuvable" };
+    return { kind: "Error", error: "Session not found" };
   }
 
   return { kind: "Ok", value: session.replayStatus };
@@ -356,7 +356,7 @@ function addTokensManually(
 ): Result<number> {
   const session = sessions.get(sessionId);
   if (session === undefined) {
-    return { kind: "Error", error: "Session introuvable" };
+    return { kind: "Error", error: "Session not found" };
   }
 
   let added = 0;
@@ -449,7 +449,7 @@ function runAnalysis(sdk: SDK, sessionId: string): Result<AnalysisResult> {
 function clearTokens(sdk: SDK, sessionId: string): Result<boolean> {
   const session = sessions.get(sessionId);
   if (session === undefined) {
-    return { kind: "Error", error: "Session introuvable" };
+    return { kind: "Error", error: "Session not found" };
   }
 
   session.tokens = [];
