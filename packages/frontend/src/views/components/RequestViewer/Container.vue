@@ -1,12 +1,27 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import TabView from "primevue/tabview";
-import TabPanel from "primevue/tabpanel";
 import Button from "primevue/button";
+import TabPanel from "primevue/tabpanel";
+import TabView from "primevue/tabview";
+import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 
 import { useSDK } from "@/plugins/sdk";
-import type { Session } from "@/types";
 import { useRequestEditorStore } from "@/stores/requestEditor";
+import type { Session } from "@/types";
+
+type EditorTransaction = {
+  changes?: { from: number; to: number; insert: string };
+  selection?: { anchor: number; head: number };
+  scrollIntoView?: boolean;
+};
+
+type EditorViewLike = {
+  state: { doc: { length: number; toString: () => string } };
+  dispatch: (tr: EditorTransaction) => void;
+};
+
+type EditorElement = HTMLElement & {
+  getEditorView?: () => EditorViewLike | undefined;
+};
 
 const props = defineProps<{
   session: Session | undefined;
@@ -26,28 +41,36 @@ const responseContainerEl = ref<HTMLElement | undefined>(undefined);
 const responseEditorElement = ref<HTMLElement | undefined>(undefined);
 const visibilityObserver = ref<IntersectionObserver | undefined>(undefined);
 const sizeObserver = ref<ResizeObserver | undefined>(undefined);
-const { setEditorView, setRequestEditorRef, pushRequestFromSession, eventBus, clearEditor, setResponseEditorView } = useRequestEditorStore();
+const {
+  setEditorView,
+  setRequestEditorRef,
+  pushRequestFromSession,
+  eventBus,
+  clearEditor,
+  setResponseEditorView,
+} = useRequestEditorStore();
 
 const openResponseSearch = async () => {
   if (responseEditorElement.value === undefined) return;
 
   try {
     const editorView = (
-      responseEditorElement.value as HTMLElement & {
-        getEditorView?: () => any;
-      }
+      responseEditorElement.value as EditorElement
     ).getEditorView?.();
 
-    if (editorView) {
+    if (editorView !== undefined) {
       // Try to dynamically import and open search panel
       try {
-        const { openSearchPanel } = await import('@codemirror/search');
-        openSearchPanel(editorView);
+        const { openSearchPanel } = await import("@codemirror/search");
+        openSearchPanel(editorView as Parameters<typeof openSearchPanel>[0]);
       } catch (error) {
         console.warn("[Sequencer] Search panel not available:", error);
-        sdk.window.showToast("Search functionality not available in this editor", {
-          variant: "warning"
-        });
+        sdk.window.showToast(
+          "Search functionality not available in this editor",
+          {
+            variant: "warning",
+          },
+        );
       }
     }
   } catch (e) {
@@ -67,7 +90,9 @@ const handleRefreshEditors = () => {
   ensureResponseEditorMounted();
   try {
     pushRequestFromSession(props.session);
-  } catch {}
+  } catch {
+    // Fail silently - session may not be loaded yet
+  }
 };
 
 const initializeEditor = () => {
@@ -76,7 +101,9 @@ const initializeEditor = () => {
   // Ensure any previous editor view reference is cleared before re-creating
   try {
     setEditorView(undefined);
-  } catch {}
+  } catch {
+    // Fail silently - view may already be undefined
+  }
 
   const requestEditor = sdk.ui.httpRequestEditor();
   const element = requestEditor.getElement();
@@ -88,7 +115,9 @@ const initializeEditor = () => {
   // Publish element ref to the store (mirrors quickssrf approach)
   try {
     setRequestEditorRef(element);
-  } catch {}
+  } catch {
+    // Fail silently - store may not be ready
+  }
 
   nextTick(() => {
     // Deterministic content push happens via refresh bus/pushRequestFromSession
@@ -96,23 +125,18 @@ const initializeEditor = () => {
 
     const tryAttachView = (attempt = 0) => {
       try {
-        const view = (
-          element as HTMLElement & {
-            getEditorView?: () => {
-              state: { doc: { length: number } };
-              dispatch: (tr: any) => void;
-            };
-          }
-        ).getEditorView?.();
-        if (view) {
-          setEditorView(view as any);
+        const view = (element as EditorElement).getEditorView?.();
+        if (view !== undefined) {
+          setEditorView(view);
           // After view is set, push current session content (store will buffer/flush if needed)
           try {
             pushRequestFromSession(props.session);
-          } catch {}
+          } catch {
+            // Fail silently - session may not be loaded yet
+          }
           return;
         }
-      } catch (e) {
+      } catch {
         // ignore and retry
       }
       if (attempt < 8) {
@@ -132,16 +156,7 @@ const updateEditorContent = () => {
   const raw = props.session?.storedRequest?.rawRequest ?? "";
 
   try {
-    const editorView = (
-      editorElement.value as HTMLElement & {
-        getEditorView?: () => {
-          state: { doc: { length: number } };
-          dispatch: (transaction: {
-            changes: { from: number; to: number; insert: string };
-          }) => void;
-        };
-      }
-    ).getEditorView?.();
+    const editorView = (editorElement.value as EditorElement).getEditorView?.();
 
     if (editorView !== undefined) {
       editorView.dispatch({
@@ -158,11 +173,11 @@ const updateEditorContent = () => {
 };
 
 const ensureEditorMounted = () => {
-  if (!props.session?.storedRequest) return;
+  if (props.session?.storedRequest === undefined) return;
   const needsReinit =
     editorElement.value === undefined ||
     !editorElement.value.isConnected ||
-    !requestContainerEl.value ||
+    requestContainerEl.value === undefined ||
     !requestContainerEl.value.contains(editorElement.value);
 
   if (needsReinit) {
@@ -170,20 +185,7 @@ const ensureEditorMounted = () => {
   } else {
     // If editor is mounted but empty while we have data, push content again
     try {
-      const raw = props.session?.storedRequest?.rawRequest ?? "";
-      const editorView = (
-        editorElement.value as HTMLElement & {
-          getEditorView?: () => {
-            state: { doc: { length: number } };
-            dispatch: (tr: any) => void;
-          };
-        }
-      ).getEditorView?.();
-      if (editorView && raw && editorView.state.doc.length === 0) {
-        updateEditorContent();
-      } else {
-        updateEditorContent();
-      }
+      updateEditorContent();
     } catch {
       // If anything goes wrong, fallback to re-init
       initializeEditor();
@@ -199,8 +201,13 @@ const initializeResponseEditor = () => {
     setResponseEditorView(undefined);
 
     // Check if SDK has httpResponseEditor method
-    const responseEditor = (sdk.ui as any).httpResponseEditor?.();
-    if (!responseEditor) {
+    type SdkUiWithResponseEditor = typeof sdk.ui & {
+      httpResponseEditor?: () => { getElement: () => HTMLElement };
+    };
+    const responseEditor = (
+      sdk.ui as SdkUiWithResponseEditor
+    ).httpResponseEditor?.();
+    if (responseEditor === undefined) {
       console.warn("[Sequencer] Response editor not available in SDK");
       return;
     }
@@ -214,26 +221,21 @@ const initializeResponseEditor = () => {
       // Try to attach the response editor view to the store
       const tryAttachResponseView = (attempt = 0) => {
         try {
-          const view = (
-            element as HTMLElement & {
-              getEditorView?: () => {
-                state: { doc: { length: number; toString: () => string } };
-                dispatch: (tr: any) => void;
-              };
-            }
-          ).getEditorView?.();
-          if (view) {
-            setResponseEditorView(view as any);
+          const view = (element as EditorElement).getEditorView?.();
+          if (view !== undefined) {
+            setResponseEditorView(view);
             updateResponseEditorContent();
             return;
           }
-        } catch (e) {
+        } catch {
           // ignore and retry
         }
         if (attempt < 8) {
           setTimeout(() => tryAttachResponseView(attempt + 1), 24);
         } else {
-          console.warn("[Sequencer] Response editor view not available after retries");
+          console.warn(
+            "[Sequencer] Response editor view not available after retries",
+          );
           // Still try to update content even if we couldn't attach the view
           updateResponseEditorContent();
         }
@@ -250,19 +252,13 @@ const updateResponseEditorContent = () => {
   if (responseEditorElement.value === undefined) return;
 
   // Use actual response if available, otherwise show placeholder
-  const responseText = props.session?.storedResponse?.rawResponse ??
+  const responseText =
+    props.session?.storedResponse?.rawResponse ??
     "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nNo response captured yet. Use 'Send to Sequencer' on a request with a response.";
 
   try {
     const editorView = (
-      responseEditorElement.value as HTMLElement & {
-        getEditorView?: () => {
-          state: { doc: { length: number } };
-          dispatch: (transaction: {
-            changes: { from: number; to: number; insert: string };
-          }) => void;
-        };
-      }
+      responseEditorElement.value as EditorElement
     ).getEditorView?.();
 
     if (editorView !== undefined) {
@@ -280,12 +276,12 @@ const updateResponseEditorContent = () => {
 };
 
 const ensureResponseEditorMounted = () => {
-  if (!props.session?.storedRequest) return;
+  if (props.session?.storedRequest === undefined) return;
 
   const needsReinit =
     responseEditorElement.value === undefined ||
     !responseEditorElement.value.isConnected ||
-    !responseContainerEl.value ||
+    responseContainerEl.value === undefined ||
     !responseContainerEl.value.contains(responseEditorElement.value);
 
   if (needsReinit) {
@@ -303,24 +299,31 @@ onMounted(() => {
 
   // Subscribe to store refresh bus (quickssrf pattern)
   try {
-    eventBus.addEventListener("refreshEditors", handleRefreshEditors as any);
-  } catch {}
+    eventBus.addEventListener(
+      "refreshEditors",
+      handleRefreshEditors as EventListener,
+    );
+  } catch {
+    // Fail silently - event bus may not be available
+  }
 
   // Global activation listeners (fallbacks)
   try {
     document.addEventListener("visibilitychange", handleActivation);
     window.addEventListener("focus", handleActivation);
     // Fired from index.ts on sdk.navigation.addPage onEnter
-    window.addEventListener("sequencer:page-enter", handleActivation as any);
+    window.addEventListener("sequencer:page-enter", handleActivation);
     // Legacy window refresh event (kept for backward compatibility)
-    window.addEventListener("sequencer:refresh-editors", handleActivation as any);
-  } catch {}
+    window.addEventListener("sequencer:refresh-editors", handleActivation);
+  } catch {
+    // Fail silently - event listeners are optional
+  }
 
   // Observe visibility/attachment to detect when the plugin page is activated via button
   nextTick(() => {
-    if (!requestContainerEl.value) return;
+    if (requestContainerEl.value === undefined) return;
 
-    if (!visibilityObserver.value) {
+    if (visibilityObserver.value === undefined) {
       visibilityObserver.value = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
@@ -335,17 +338,21 @@ onMounted(() => {
       );
       try {
         visibilityObserver.value.observe(requestContainerEl.value);
-      } catch {}
+      } catch {
+        // Fail silently - observer may fail on some browsers
+      }
     }
 
     // Observe size changes; some hosts render with 0x0 then expand later
-    if (!sizeObserver.value) {
+    if (sizeObserver.value === undefined) {
       sizeObserver.value = new ResizeObserver(() => {
         handleActivation();
       });
       try {
         sizeObserver.value.observe(requestContainerEl.value);
-      } catch {}
+      } catch {
+        // Fail silently - observer may fail on some browsers
+      }
     }
   });
 });
@@ -354,60 +361,87 @@ onUnmounted(() => {
   // Clear the shared reference when the component is destroyed
   try {
     setEditorView(undefined);
-  } catch {}
+  } catch {
+    // Fail silently - cleanup is best-effort
+  }
   try {
     setResponseEditorView(undefined);
-  } catch {}
+  } catch {
+    // Fail silently - cleanup is best-effort
+  }
   try {
     setRequestEditorRef(undefined);
-  } catch {}
+  } catch {
+    // Fail silently - cleanup is best-effort
+  }
   try {
     clearEditor();
-  } catch {}
+  } catch {
+    // Fail silently - cleanup is best-effort
+  }
 
   try {
     visibilityObserver.value?.disconnect();
     visibilityObserver.value = undefined;
-  } catch {}
+  } catch {
+    // Fail silently - cleanup is best-effort
+  }
 
   try {
     sizeObserver.value?.disconnect?.();
     sizeObserver.value = undefined;
-  } catch {}
+  } catch {
+    // Fail silently - cleanup is best-effort
+  }
 
   try {
     document.removeEventListener("visibilitychange", handleActivation);
     window.removeEventListener("focus", handleActivation);
-    window.removeEventListener("sequencer:page-enter", handleActivation as any);
-    window.removeEventListener("sequencer:refresh-editors", handleActivation as any);
-  } catch {}
+    window.removeEventListener("sequencer:page-enter", handleActivation);
+    window.removeEventListener("sequencer:refresh-editors", handleActivation);
+  } catch {
+    // Fail silently - cleanup is best-effort
+  }
 
   // Unsubscribe from store event bus
   try {
-    eventBus.removeEventListener("refreshEditors", handleRefreshEditors as any);
-  } catch {}
+    eventBus.removeEventListener(
+      "refreshEditors",
+      handleRefreshEditors as EventListener,
+    );
+  } catch {
+    // Fail silently - cleanup is best-effort
+  }
 });
 
 watch(
   () => props.session?.storedRequest,
-  (newRequest, oldRequest) => {
+  (newRequest) => {
     // When request is removed (e.g., navigate away or session without request),
     // clear editor references so that a fresh init happens next time
     if (newRequest === undefined) {
       try {
         setEditorView(undefined);
-      } catch {}
+      } catch {
+        // Fail silently - cleanup is best-effort
+      }
       try {
         setRequestEditorRef(undefined);
-      } catch {}
+      } catch {
+        // Fail silently - cleanup is best-effort
+      }
       try {
         clearEditor();
-      } catch {}
+      } catch {
+        // Fail silently - cleanup is best-effort
+      }
       editorElement.value = undefined;
-      if (requestContainerEl.value) {
+      if (requestContainerEl.value !== undefined) {
         try {
           requestContainerEl.value.innerHTML = "";
-        } catch {}
+        } catch {
+          // Fail silently - cleanup is best-effort
+        }
       }
       return;
     }
@@ -416,7 +450,7 @@ watch(
     const needsReinit =
       editorElement.value === undefined ||
       !editorElement.value.isConnected ||
-      !requestContainerEl.value ||
+      requestContainerEl.value === undefined ||
       !requestContainerEl.value.contains(editorElement.value);
 
     if (needsReinit) {
@@ -509,7 +543,7 @@ watch(
 
     <div v-else class="flex-1 min-h-0">
       <TabView
-        v-model:activeIndex="activeTab"
+        v-model:active-index="activeTab"
         orientation="horizontal"
         class="h-full tab-view-container"
         :pt="{
@@ -529,6 +563,7 @@ watch(
             <div class="flex items-center gap-2">
               <span>Response</span>
               <Button
+                v-tooltip.top="'Search (Ctrl+F)'"
                 icon="fas fa-search"
                 size="small"
                 text
@@ -536,7 +571,6 @@ watch(
                 severity="secondary"
                 class="w-6 h-6"
                 @click.stop="openResponseSearch"
-                v-tooltip.top="'Search (Ctrl+F)'"
               />
             </div>
           </template>

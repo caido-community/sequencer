@@ -16,7 +16,7 @@ const emit = defineEmits<{
 const sdk = useSDK();
 
 const sessions = ref<SessionSummary[]>([]);
-const editingSessionId = ref<string | null>(null);
+const editingSessionId = ref<string | undefined>(undefined);
 const editingName = ref("");
 
 const loadSessions = async () => {
@@ -59,7 +59,7 @@ const startRename = (session: SessionSummary, event: Event) => {
 };
 
 const cancelRename = () => {
-  editingSessionId.value = null;
+  editingSessionId.value = undefined;
   editingName.value = "";
 };
 
@@ -133,10 +133,10 @@ onMounted(loadSessions);
               v-model="editingName"
               type="text"
               class="flex-1 text-sm bg-surface-600 text-surface-200 px-2 py-1 rounded border border-primary-700 focus:outline-none focus:border-primary-500"
+              autofocus
               @click.stop
               @keyup.enter="saveRename(session.id, $event)"
               @keyup.esc="cancelRename"
-              autofocus
             />
             <span v-else class="text-sm text-surface-200 truncate">{{
               session.name
@@ -196,9 +196,7 @@ onMounted(loadSessions);
       >
         <i class="fas fa-inbox text-2xl mb-2"></i>
         <p>No sessions</p>
-        <p class="text-xs mt-1">
-          Use "Send to Sequencer" from a request
-        </p>
+        <p class="text-xs mt-1">Use "Send to Sequencer" from a request</p>
       </div>
     </div>
   </div>

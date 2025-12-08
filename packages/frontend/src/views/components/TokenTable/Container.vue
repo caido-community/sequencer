@@ -104,4 +104,3 @@ const truncateToken = (value: string, maxLength = 40) => {
     </div>
   </div>
 </template>
-

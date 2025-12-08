@@ -4,9 +4,15 @@ import type { Session } from "@/types";
 
 // A very lightweight bridge to the SDK HTTP request editor's internal view
 // We only rely on the minimal shape we already use elsewhere (dispatch + state.doc.length)
-export type EditorViewLike = {
+type EditorTransaction = {
+  changes?: { from: number; to: number; insert: string };
+  selection?: { anchor: number; head: number };
+  scrollIntoView?: boolean;
+};
+
+type EditorViewLike = {
   state: { doc: { length: number; toString: () => string } };
-  dispatch: (tr: any) => void;
+  dispatch: (tr: EditorTransaction) => void;
 };
 
 const editorViewRef = ref<EditorViewLike | undefined>(undefined);
@@ -36,7 +42,9 @@ export function useRequestEditorStore() {
         });
         pendingRawRequestRef.value = undefined;
       }
-    } catch {}
+    } catch {
+      // Fail silently - editor may not be ready yet
+    }
   };
 
   const getEditorView = () => editorViewRef.value;
@@ -58,7 +66,10 @@ export function useRequestEditorStore() {
     if (!view) return;
     try {
       // Collapse selection at current head by setting an empty range at 0
-      view.dispatch({ selection: { anchor: 0, head: 0 }, scrollIntoView: false });
+      view.dispatch({
+        selection: { anchor: 0, head: 0 },
+        scrollIntoView: false,
+      });
     } catch (e) {
       // ignore
     }
@@ -71,13 +82,20 @@ export function useRequestEditorStore() {
 
   const getResponseEditorView = () => responseEditorViewRef.value;
 
-  const setResponseSelection = (from: number, to: number, scrollIntoView = true) => {
+  const setResponseSelection = (
+    from: number,
+    to: number,
+    scrollIntoView = true,
+  ) => {
     const view = responseEditorViewRef.value;
     if (!view) return;
     try {
       view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView });
     } catch (e) {
-      console.warn("[Sequencer] Failed to set selection on response editor:", e);
+      console.warn(
+        "[Sequencer] Failed to set selection on response editor:",
+        e,
+      );
     }
   };
 
@@ -85,7 +103,10 @@ export function useRequestEditorStore() {
     const view = responseEditorViewRef.value;
     if (!view) return;
     try {
-      view.dispatch({ selection: { anchor: 0, head: 0 }, scrollIntoView: false });
+      view.dispatch({
+        selection: { anchor: 0, head: 0 },
+        scrollIntoView: false,
+      });
     } catch (e) {
       // ignore
     }
@@ -115,7 +136,9 @@ export function useRequestEditorStore() {
     try {
       const view = editorViewRef.value;
       if (!view) return;
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "" } });
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: "" },
+      });
     } catch (e) {
       // ignore
     }
@@ -128,7 +151,7 @@ export function useRequestEditorStore() {
 
   const pushRequestFromSession = (session?: Session) => {
     const raw = session?.storedRequest?.rawRequest;
-    if (!raw) {
+    if (raw === undefined || raw === "") {
       clearEditor();
       return;
     }
@@ -138,7 +161,9 @@ export function useRequestEditorStore() {
   const refreshEditors = () => {
     try {
       eventBus.dispatchEvent(refreshEvent);
-    } catch {}
+    } catch {
+      // Fail silently - event bus may not be ready
+    }
   };
 
   return {

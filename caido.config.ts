@@ -12,7 +12,7 @@ export default defineConfig({
   id,
   name: "Sequencer",
   description: "Token randomness analyzer - like Burp Sequencer",
-  version: "0.0.1",
+  version: "0.0.2",
   author: {
     name: "w2xim3",
     email: "dev@caido.io",

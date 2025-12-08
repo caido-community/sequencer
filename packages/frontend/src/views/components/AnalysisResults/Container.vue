@@ -4,7 +4,7 @@ import ProgressBar from "primevue/progressbar";
 import { computed, ref } from "vue";
 
 import { useSDK } from "@/plugins/sdk";
-import type { Session, TestResult, TestStatus, KeyFinding } from "@/types";
+import type { Session, TestResult, TestStatus } from "@/types";
 
 const props = defineProps<{
   session: Session | undefined;
@@ -20,6 +20,12 @@ const loading = ref(false);
 
 const analysis = computed(() => props.session?.analysis);
 const canAnalyze = computed(() => (props.session?.tokens.length ?? 0) >= 10);
+
+// Non-null version for template usage after v-if guard
+const analysisData = computed(() => analysis.value!);
+const securityRatingConfig = computed(() =>
+  getSecurityRatingConfig(analysisData.value.securityRating),
+);
 
 const runAnalysis = async () => {
   if (props.session === undefined) return;
@@ -39,76 +45,52 @@ const runAnalysis = async () => {
   }
 };
 
-const getSecurityRatingConfig = (rating: string) => {
-  const configs: Record<string, {
-    label: string;
-    description: string;
-    bgClass: string;
-    borderClass: string;
-    textClass: string;
-    iconClass: string;
-  }> = {
-    secure: {
-      label: "SECURE",
-      description: "Token generation is cryptographically strong",
-      bgClass: "bg-green-900/50",
-      borderClass: "border-green-500",
-      textClass: "text-green-400",
-      iconClass: "fas fa-shield-alt",
-    },
-    moderate: {
-      label: "MODERATE",
-      description: "Some weaknesses detected, review recommended",
-      bgClass: "bg-yellow-900/50",
-      borderClass: "border-yellow-500",
-      textClass: "text-yellow-400",
-      iconClass: "fas fa-exclamation-triangle",
-    },
-    weak: {
-      label: "WEAK",
-      description: "Significant vulnerabilities found",
-      bgClass: "bg-orange-900/50",
-      borderClass: "border-orange-500",
-      textClass: "text-orange-400",
-      iconClass: "fas fa-exclamation-circle",
-    },
-    critical: {
-      label: "CRITICAL",
-      description: "Token is predictable - immediate action required",
-      bgClass: "bg-red-900/50",
-      borderClass: "border-red-500",
-      textClass: "text-red-400",
-      iconClass: "fas fa-times-circle",
-    },
-  };
-  return configs[rating] ?? configs.moderate;
+type SecurityRatingConfig = {
+  label: string;
+  description: string;
+  bgClass: string;
+  borderClass: string;
+  textClass: string;
+  iconClass: string;
 };
 
-const getStatusConfig = (status: TestStatus) => {
-  const configs = {
-    pass: {
-      label: "PASS",
-      bgClass: "bg-green-900/50",
-      borderClass: "border-green-500",
-      textClass: "text-green-400",
-      iconClass: "fas fa-check-circle",
-    },
-    weak: {
-      label: "WEAK",
-      bgClass: "bg-yellow-900/50",
-      borderClass: "border-yellow-500",
-      textClass: "text-yellow-400",
-      iconClass: "fas fa-exclamation-triangle",
-    },
-    fail: {
-      label: "FAIL",
-      bgClass: "bg-red-900/50",
-      borderClass: "border-red-500",
-      textClass: "text-red-400",
-      iconClass: "fas fa-times-circle",
-    },
-  };
-  return configs[status];
+const securityRatingConfigs: Record<string, SecurityRatingConfig> = {
+  secure: {
+    label: "SECURE",
+    description: "Token generation is cryptographically strong",
+    bgClass: "bg-green-900/50",
+    borderClass: "border-green-500",
+    textClass: "text-green-400",
+    iconClass: "fas fa-shield-alt",
+  },
+  moderate: {
+    label: "MODERATE",
+    description: "Some weaknesses detected, review recommended",
+    bgClass: "bg-yellow-900/50",
+    borderClass: "border-yellow-500",
+    textClass: "text-yellow-400",
+    iconClass: "fas fa-exclamation-triangle",
+  },
+  weak: {
+    label: "WEAK",
+    description: "Significant vulnerabilities found",
+    bgClass: "bg-orange-900/50",
+    borderClass: "border-orange-500",
+    textClass: "text-orange-400",
+    iconClass: "fas fa-exclamation-circle",
+  },
+  critical: {
+    label: "CRITICAL",
+    description: "Token is predictable - immediate action required",
+    bgClass: "bg-red-900/50",
+    borderClass: "border-red-500",
+    textClass: "text-red-400",
+    iconClass: "fas fa-times-circle",
+  },
+};
+
+const getSecurityRatingConfig = (rating: string): SecurityRatingConfig => {
+  return securityRatingConfigs[rating] ?? securityRatingConfigs["moderate"]!;
 };
 
 const getTestStatusColor = (status: TestStatus) => {
@@ -123,17 +105,12 @@ const getTestStatusIcon = (status: TestStatus) => {
   return "fas fa-times";
 };
 
-const getImpactColor = (impact: string) => {
-  if (impact === "critical") return "text-red-400";
-  if (impact === "high") return "text-orange-400";
-  if (impact === "medium") return "text-yellow-400";
-  return "text-green-400";
-};
-
 const getImpactBadge = (impact: string) => {
   if (impact === "critical") return "bg-red-900/50 text-red-400 border-red-500";
-  if (impact === "high") return "bg-orange-900/50 text-orange-400 border-orange-500";
-  if (impact === "medium") return "bg-yellow-900/50 text-yellow-400 border-yellow-500";
+  if (impact === "high")
+    return "bg-orange-900/50 text-orange-400 border-orange-500";
+  if (impact === "medium")
+    return "bg-yellow-900/50 text-yellow-400 border-yellow-500";
   return "bg-green-900/50 text-green-400 border-green-500";
 };
 
@@ -193,12 +170,20 @@ const groupedTests = computed(() => {
   };
 
   for (const test of analysis.value.tests) {
-    if (["Uniqueness", "Sequential Pattern", "Time Correlation"].includes(test.name)) {
-      groups["Critical Tests"].push(test);
-    } else if (["Shannon Entropy", "Character Set", "Length Consistency"].includes(test.name)) {
-      groups["Entropy Analysis"].push(test);
+    if (
+      ["Uniqueness", "Sequential Pattern", "Time Correlation"].includes(
+        test.name,
+      )
+    ) {
+      groups["Critical Tests"]!.push(test);
+    } else if (
+      ["Shannon Entropy", "Character Set", "Length Consistency"].includes(
+        test.name,
+      )
+    ) {
+      groups["Entropy Analysis"]!.push(test);
     } else {
-      groups["Statistical Tests"].push(test);
+      groups["Statistical Tests"]!.push(test);
     }
   }
 
@@ -240,37 +225,42 @@ const groupedTests = computed(() => {
         <p class="text-sm">No analysis performed</p>
         <p class="text-xs mt-1">
           <span v-if="canAnalyze">Click "Analyze" to start</span>
-          <span v-else>Minimum 10 tokens required ({{ session.tokens.length }}/10)</span>
+          <span v-else
+            >Minimum 10 tokens required ({{ session.tokens.length }}/10)</span
+          >
         </p>
       </div>
     </div>
 
-    <div v-else class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden space-y-4">
+    <div
+      v-else
+      class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden space-y-4"
+    >
       <!-- Main Security Rating Card -->
       <div
         :class="[
-          getSecurityRatingConfig(analysis.securityRating).bgClass,
-          getSecurityRatingConfig(analysis.securityRating).borderClass,
+          securityRatingConfig.bgClass,
+          securityRatingConfig.borderClass,
         ]"
         class="p-4 rounded-lg border-2"
       >
         <div class="flex items-center gap-3">
           <i
             :class="[
-              getSecurityRatingConfig(analysis.securityRating).iconClass,
-              getSecurityRatingConfig(analysis.securityRating).textClass,
+              securityRatingConfig.iconClass,
+              securityRatingConfig.textClass,
             ]"
             class="text-3xl"
           ></i>
           <div class="flex-1">
             <div
-              :class="getSecurityRatingConfig(analysis.securityRating).textClass"
+              :class="securityRatingConfig.textClass"
               class="text-2xl font-bold"
             >
-              {{ getSecurityRatingConfig(analysis.securityRating).label }}
+              {{ securityRatingConfig.label }}
             </div>
             <div class="text-surface-300 text-sm">
-              {{ getSecurityRatingConfig(analysis.securityRating).description }}
+              {{ securityRatingConfig.description }}
             </div>
           </div>
         </div>
@@ -279,15 +269,18 @@ const groupedTests = computed(() => {
         <div class="mt-4">
           <div class="flex justify-between items-center mb-1">
             <span class="text-surface-400 text-xs">Predictability Score</span>
-            <span :class="getPredictabilityColor(analysis.predictabilityScore)" class="text-sm font-bold">
-              {{ analysis.predictabilityScore }}%
+            <span
+              :class="getPredictabilityColor(analysisData.predictabilityScore)"
+              class="text-sm font-bold"
+            >
+              {{ analysisData.predictabilityScore }}%
             </span>
           </div>
           <div class="h-3 bg-surface-700 rounded-full overflow-hidden">
             <div
-              :class="getPredictabilityBg(analysis.predictabilityScore)"
+              :class="getPredictabilityBg(analysisData.predictabilityScore)"
               class="h-full transition-all duration-500"
-              :style="{ width: `${analysis.predictabilityScore}%` }"
+              :style="{ width: `${analysisData.predictabilityScore}%` }"
             ></div>
           </div>
           <div class="flex justify-between text-xs text-surface-500 mt-1">
@@ -300,32 +293,40 @@ const groupedTests = computed(() => {
         <div class="mt-4 grid grid-cols-3 gap-2 text-sm">
           <div class="bg-surface-800/50 p-2 rounded text-center">
             <div class="text-surface-500 text-xs">Tokens</div>
-            <div class="text-surface-200 font-mono">{{ analysis.tokenCount }}</div>
+            <div class="text-surface-200 font-mono">
+              {{ analysisData.tokenCount }}
+            </div>
           </div>
           <div class="bg-surface-800/50 p-2 rounded text-center">
             <div class="text-surface-500 text-xs">Entropy</div>
-            <div class="text-surface-200 font-mono">{{ analysis.effectiveEntropy.toFixed(1) }} bits</div>
+            <div class="text-surface-200 font-mono">
+              {{ analysisData.effectiveEntropy.toFixed(1) }} bits
+            </div>
           </div>
           <div class="bg-surface-800/50 p-2 rounded text-center">
             <div class="text-surface-500 text-xs">Charset</div>
-            <div class="text-surface-200 font-mono text-xs">{{ analysis.characterSetInfo.charset }}</div>
+            <div class="text-surface-200 font-mono text-xs">
+              {{ analysisData.characterSetInfo.charset }}
+            </div>
           </div>
         </div>
       </div>
 
       <!-- Key Findings -->
-      <div v-if="analysis.keyFindings.length > 0" class="space-y-2">
+      <div v-if="analysisData.keyFindings.length > 0" class="space-y-2">
         <h3 class="text-sm font-semibold text-surface-300">Key Findings</h3>
         <div
-          v-for="(finding, idx) in analysis.keyFindings"
+          v-for="(finding, idx) in analysisData.keyFindings"
           :key="idx"
           class="flex items-start gap-2 p-2 bg-surface-800 rounded-lg"
         >
           <i
             :class="[
-              finding.status === 'pass' ? 'fas fa-check-circle text-green-400' :
-              finding.status === 'weak' ? 'fas fa-exclamation-triangle text-yellow-400' :
-              'fas fa-times-circle text-red-400',
+              finding.status === 'pass'
+                ? 'fas fa-check-circle text-green-400'
+                : finding.status === 'weak'
+                  ? 'fas fa-exclamation-triangle text-yellow-400'
+                  : 'fas fa-times-circle text-red-400',
             ]"
             class="mt-0.5"
           ></i>
@@ -343,15 +344,23 @@ const groupedTests = computed(() => {
 
       <!-- Recommendation -->
       <div class="bg-surface-800 p-3 rounded-lg border border-surface-700">
-        <h3 class="text-sm font-semibold text-surface-300 mb-2 flex items-center gap-2">
+        <h3
+          class="text-sm font-semibold text-surface-300 mb-2 flex items-center gap-2"
+        >
           <i class="fas fa-lightbulb text-yellow-400"></i>
           Recommendation
         </h3>
-        <p class="text-surface-300 text-sm">{{ analysis.recommendation }}</p>
+        <p class="text-surface-300 text-sm">
+          {{ analysisData.recommendation }}
+        </p>
       </div>
 
       <!-- Grouped Tests -->
-      <div v-for="(tests, groupName) in groupedTests" :key="groupName" class="space-y-2">
+      <div
+        v-for="(tests, groupName) in groupedTests"
+        :key="groupName"
+        class="space-y-2"
+      >
         <h3 class="text-sm font-semibold text-surface-300">{{ groupName }}</h3>
 
         <div
@@ -368,7 +377,9 @@ const groupedTests = computed(() => {
                 ]"
                 class="text-sm"
               ></i>
-              <span class="text-surface-200 text-sm font-medium">{{ test.name }}</span>
+              <span class="text-surface-200 text-sm font-medium">{{
+                test.name
+              }}</span>
             </div>
             <span
               :class="getTestStatusColor(test.status)"
@@ -389,17 +400,22 @@ const groupedTests = computed(() => {
             }"
           />
 
-          <p class="text-surface-400 text-xs mt-2 font-mono">{{ test.details }}</p>
+          <p class="text-surface-400 text-xs mt-2 font-mono">
+            {{ test.details }}
+          </p>
 
-          <p v-if="test.recommendation && test.status !== 'pass'" class="text-surface-300 text-xs mt-1 italic">
+          <p
+            v-if="test.recommendation && test.status !== 'pass'"
+            class="text-surface-300 text-xs mt-1 italic"
+          >
             {{ test.recommendation }}
           </p>
         </div>
       </div>
 
       <div class="text-xs text-surface-500 text-center pb-2">
-        Analyzed {{ new Date(analysis.analyzedAt).toLocaleString() }} |
-        {{ analysis.tokenCount }} tokens
+        Analyzed {{ new Date(analysisData.analyzedAt).toLocaleString() }} |
+        {{ analysisData.tokenCount }} tokens
       </div>
     </div>
   </div>

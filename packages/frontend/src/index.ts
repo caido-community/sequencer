@@ -4,10 +4,10 @@ import type { Ref } from "vue";
 import { createApp, ref } from "vue";
 
 import { SDKPlugin } from "./plugins/sdk";
+import { useRequestEditorStore } from "./stores/requestEditor";
 import "./styles/index.css";
 import type { FrontendSDK, StoredRequest, StoredResponse } from "./types";
 import App from "./views/App.vue";
-import { useRequestEditorStore } from "./stores/requestEditor";
 
 type PendingData = {
   request: StoredRequest;
@@ -82,7 +82,9 @@ export const init = (sdk: FrontendSDK) => {
       try {
         // Notify components that the Sequencer page became active
         window.dispatchEvent(new Event("sequencer:page-enter"));
-      } catch {}
+      } catch {
+        // ignore
+      }
       // Prefer store-based refresh bus but gate by readiness to avoid races
       try {
         const store = useRequestEditorStore();
@@ -93,10 +95,14 @@ export const init = (sdk: FrontendSDK) => {
           setTimeout(() => {
             try {
               store.refreshEditors();
-            } catch {}
+            } catch {
+              // ignore
+            }
           }, 60);
         }
-      } catch {}
+      } catch {
+        // ignore
+      }
     },
   });
 
@@ -112,7 +118,7 @@ export const init = (sdk: FrontendSDK) => {
     let bodyStart = 0;
 
     for (let i = 1; i < lines.length; i++) {
-      const line = lines[i];
+      const line = lines[i]!;
       if (line === "") {
         headersDone = true;
         bodyStart = i + 1;
@@ -147,14 +153,17 @@ export const init = (sdk: FrontendSDK) => {
     let bodyStart = 0;
 
     // Parse status line (first line)
-    const statusLine = lines[0] || "";
+    const statusLine = lines[0] ?? "";
     const statusParts = statusLine.split(" ");
-    const statusCode = statusParts[1] ? parseInt(statusParts[1], 10) : 0;
-    const statusMessage = statusParts.slice(2).join(" ") || "";
+    const statusCode =
+      statusParts[1] !== undefined && statusParts[1] !== ""
+        ? parseInt(statusParts[1], 10)
+        : 0;
+    const statusMessage = statusParts.slice(2).join(" ");
 
     // Parse headers
     for (let i = 1; i < lines.length; i++) {
-      const line = lines[i];
+      const line = lines[i]!;
       if (line === "") {
         headersDone = true;
         bodyStart = i + 1;
@@ -188,7 +197,10 @@ export const init = (sdk: FrontendSDK) => {
     run: async (context) => {
       console.log("[Sequencer] Context received");
 
-      const ctx = context as CaidoRequestContext | CaidoRequestRowContext | undefined;
+      const ctx = context as
+        | CaidoRequestContext
+        | CaidoRequestRowContext
+        | undefined;
 
       if (ctx === undefined || ctx === null) {
         sdk.window.showToast("Aucun contexte fourni", { variant: "error" });
@@ -198,35 +210,44 @@ export const init = (sdk: FrontendSDK) => {
       console.log("[Sequencer] Context type:", ctx.type);
 
       // Variables to hold request/response data
-      let rawRequest: string;
-      let requestHost: string;
-      let requestPort: number;
-      let requestIsTls: boolean;
-      let requestPath: string;
-      let requestQuery: string;
+      let rawRequest = "";
+      let requestHost = "";
+      let requestPort = 0;
+      let requestIsTls = false;
+      let requestPath = "";
+      let requestQuery = "";
       let responseId: string | undefined;
       let responseStatusCode: number | undefined;
 
       // Handle RequestRowContext (from History row) - fetch full data via GraphQL
       if (ctx.type === "RequestRowContext") {
-        console.log("[Sequencer] RequestRowContext detected - fetching full data via GraphQL");
+        console.log(
+          "[Sequencer] RequestRowContext detected - fetching full data via GraphQL",
+        );
 
         if (ctx.requests.length === 0) {
-          sdk.window.showToast("Aucune requête sélectionnée", { variant: "error" });
+          sdk.window.showToast("Aucune requête sélectionnée", {
+            variant: "error",
+          });
           return;
         }
 
         // Get the first selected request
-        const requestMeta = ctx.requests[0];
+        const requestMeta = ctx.requests[0]!;
         console.log("[Sequencer] Fetching request ID:", requestMeta.id);
 
         try {
           // Fetch full request data via GraphQL
-          const requestResult = await sdk.graphql.request({ id: requestMeta.id });
+          const requestResult = await sdk.graphql.request({
+            id: requestMeta.id,
+          });
 
           if (!requestResult.request || !requestResult.request.raw) {
             console.log("[Sequencer] Failed to fetch request data");
-            sdk.window.showToast("Impossible de récupérer les données de la requête", { variant: "error" });
+            sdk.window.showToast(
+              "Impossible de récupérer les données de la requête",
+              { variant: "error" },
+            );
             return;
           }
 
@@ -246,8 +267,13 @@ export const init = (sdk: FrontendSDK) => {
 
           console.log("[Sequencer] Successfully fetched request via GraphQL");
         } catch (error) {
-          console.error("[Sequencer] Error fetching request via GraphQL:", error);
-          sdk.window.showToast("Erreur lors de la récupération de la requête", { variant: "error" });
+          console.error(
+            "[Sequencer] Error fetching request via GraphQL:",
+            error,
+          );
+          sdk.window.showToast("Erreur lors de la récupération de la requête", {
+            variant: "error",
+          });
           return;
         }
       }
@@ -267,24 +293,37 @@ export const init = (sdk: FrontendSDK) => {
         requestQuery = request.query;
 
         // Try to get response ID from context
-        if (ctx.response?.id) {
+        if (ctx.response?.id !== undefined && ctx.response.id !== "") {
           responseId = ctx.response.id;
           responseStatusCode = ctx.response.statusCode;
           console.log("[Sequencer] Response ID from context:", responseId);
-        } else if (request.id) {
+        } else if (request.id !== undefined && request.id !== "") {
           // Fallback: fetch request via GraphQL to get response ID
-          console.log("[Sequencer] No response ID in context, fetching request via GraphQL...");
+          console.log(
+            "[Sequencer] No response ID in context, fetching request via GraphQL...",
+          );
           try {
             const requestResult = await sdk.graphql.request({ id: request.id });
-            if (requestResult.request?.response?.id) {
+            if (
+              requestResult.request?.response?.id !== undefined &&
+              requestResult.request.response.id !== ""
+            ) {
               responseId = requestResult.request.response.id;
               responseStatusCode = requestResult.request.response.statusCode;
-              console.log("[Sequencer] Response ID from GraphQL request:", responseId);
+              console.log(
+                "[Sequencer] Response ID from GraphQL request:",
+                responseId,
+              );
             } else {
-              console.log("[Sequencer] No response associated with this request");
+              console.log(
+                "[Sequencer] No response associated with this request",
+              );
             }
           } catch (error) {
-            console.error("[Sequencer] Error fetching request for response ID:", error);
+            console.error(
+              "[Sequencer] Error fetching request for response ID:",
+              error,
+            );
           }
         }
       } else {
@@ -299,7 +338,7 @@ export const init = (sdk: FrontendSDK) => {
         host: requestHost,
         port: requestPort,
         tls: requestIsTls,
-        method: rawRequest.split(" ")[0],
+        method: rawRequest.split(" ")[0] ?? "GET",
         path: requestPath + (requestQuery.length > 0 ? "?" + requestQuery : ""),
         headers,
         body,
@@ -316,15 +355,21 @@ export const init = (sdk: FrontendSDK) => {
       let storedResponse: StoredResponse | undefined;
 
       // Check if we have raw response directly in context
-      const hasRawResponseInContext = ctx.type === "RequestContext" && ctx.response?.raw;
+      const hasRawResponseInContext =
+        ctx.type === "RequestContext" &&
+        ctx.response?.raw !== undefined &&
+        ctx.response.raw !== "";
 
-      if (hasRawResponseInContext && ctx.response?.raw) {
+      if (hasRawResponseInContext && ctx.response !== undefined) {
         // Use raw response directly from context
         console.log("[Sequencer] Response found in context, parsing...");
-        console.log("[Sequencer] Response raw (first 200 chars):", ctx.response.raw.substring(0, 200));
+        console.log(
+          "[Sequencer] Response raw (first 200 chars):",
+          ctx.response.raw.substring(0, 200),
+        );
         const responseData = parseRawResponse(ctx.response.raw);
         storedResponse = {
-          statusCode: ctx.response.statusCode || responseData.statusCode,
+          statusCode: ctx.response.statusCode ?? responseData.statusCode,
           statusMessage: responseData.statusMessage,
           headers: responseData.headers,
           body: responseData.body,
@@ -335,17 +380,28 @@ export const init = (sdk: FrontendSDK) => {
           storedResponse.statusCode,
           storedResponse.statusMessage,
         );
-      } else if (responseId) {
+      } else if (responseId !== undefined && responseId !== "") {
         // Fetch response via GraphQL (for RequestRowContext or when raw is not in context)
-        console.log("[Sequencer] Fetching response via GraphQL, ID:", responseId);
+        console.log(
+          "[Sequencer] Fetching response via GraphQL, ID:",
+          responseId,
+        );
         try {
           const responseResult = await sdk.graphql.response({ id: responseId });
 
-          if (responseResult.response?.raw) {
-            console.log("[Sequencer] Response fetched successfully via GraphQL");
+          if (
+            responseResult.response?.raw !== undefined &&
+            responseResult.response.raw !== ""
+          ) {
+            console.log(
+              "[Sequencer] Response fetched successfully via GraphQL",
+            );
             const responseData = parseRawResponse(responseResult.response.raw);
             storedResponse = {
-              statusCode: responseStatusCode || responseData.statusCode,
+              statusCode:
+                (responseStatusCode !== undefined && responseStatusCode !== 0
+                  ? responseStatusCode
+                  : undefined) ?? responseData.statusCode,
               statusMessage: responseData.statusMessage,
               headers: responseData.headers,
               body: responseData.body,
@@ -357,23 +413,46 @@ export const init = (sdk: FrontendSDK) => {
               storedResponse.statusMessage,
             );
           } else {
-            console.log("[Sequencer] No raw response data available from GraphQL");
+            console.log(
+              "[Sequencer] No raw response data available from GraphQL",
+            );
           }
         } catch (error) {
-          console.error("[Sequencer] Error fetching response via GraphQL:", error);
+          console.error(
+            "[Sequencer] Error fetching response via GraphQL:",
+            error,
+          );
           // Continue without response - not a fatal error
         }
-      } else if (ctx.type === "RequestContext" && ctx.response?.id) {
+      } else if (
+        ctx.type === "RequestContext" &&
+        ctx.response?.id !== undefined &&
+        ctx.response.id !== ""
+      ) {
         // Fallback: context has response ID but we didn't capture it earlier
-        console.log("[Sequencer] Fetching response via GraphQL (fallback), ID:", ctx.response.id);
+        console.log(
+          "[Sequencer] Fetching response via GraphQL (fallback), ID:",
+          ctx.response.id,
+        );
         try {
-          const responseResult = await sdk.graphql.response({ id: ctx.response.id });
+          const responseResult = await sdk.graphql.response({
+            id: ctx.response.id,
+          });
 
-          if (responseResult.response?.raw) {
-            console.log("[Sequencer] Response fetched successfully via GraphQL (fallback)");
+          if (
+            responseResult.response?.raw !== undefined &&
+            responseResult.response.raw !== ""
+          ) {
+            console.log(
+              "[Sequencer] Response fetched successfully via GraphQL (fallback)",
+            );
             const responseData = parseRawResponse(responseResult.response.raw);
             storedResponse = {
-              statusCode: ctx.response.statusCode || responseData.statusCode,
+              statusCode:
+                (ctx.response.statusCode !== undefined &&
+                ctx.response.statusCode !== 0
+                  ? ctx.response.statusCode
+                  : undefined) ?? responseData.statusCode,
               statusMessage: responseData.statusMessage,
               headers: responseData.headers,
               body: responseData.body,
@@ -385,10 +464,15 @@ export const init = (sdk: FrontendSDK) => {
               storedResponse.statusMessage,
             );
           } else {
-            console.log("[Sequencer] No raw response data available from GraphQL (fallback)");
+            console.log(
+              "[Sequencer] No raw response data available from GraphQL (fallback)",
+            );
           }
         } catch (error) {
-          console.error("[Sequencer] Error fetching response via GraphQL (fallback):", error);
+          console.error(
+            "[Sequencer] Error fetching response via GraphQL (fallback):",
+            error,
+          );
         }
       } else {
         console.log("[Sequencer] No response available");

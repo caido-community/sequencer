@@ -2,12 +2,12 @@ import type { DefineAPI, SDK } from "caido:plugin";
 import { RequestSpec } from "caido:utils";
 
 import {
-  runAllTests,
-  generateKeyFindings,
   calculatePredictabilityScore,
-  getSecurityRating,
-  generateRecommendation,
   detectCharacterSet,
+  generateKeyFindings,
+  generateRecommendation,
+  getSecurityRating,
+  runAllTests,
 } from "./statistics";
 import type {
   AnalysisResult,
@@ -123,7 +123,9 @@ function createSession(
   };
 
   sessions.set(session.id, session);
-  sdk.console.log(`Session created: ${session.id}${responseData ? " (with response)" : ""}`);
+  sdk.console.log(
+    `Session created: ${session.id}${responseData ? " (with response)" : ""}`,
+  );
 
   return { kind: "Ok", value: session };
 }
@@ -162,7 +164,11 @@ function deleteSession(sdk: SDK, sessionId: string): Result<boolean> {
   return { kind: "Ok", value: true };
 }
 
-function renameSession(sdk: SDK, sessionId: string, newName: string): Result<Session> {
+function renameSession(
+  sdk: SDK,
+  sessionId: string,
+  newName: string,
+): Result<Session> {
   const session = sessions.get(sessionId);
   if (session === undefined) {
     return { kind: "Error", error: "Session not found" };

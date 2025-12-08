@@ -11,8 +11,8 @@ import Textarea from "primevue/textarea";
 import { computed, onUnmounted, ref, watch } from "vue";
 
 import { useSDK } from "@/plugins/sdk";
-import type { ExtractionMethod, Session } from "@/types";
 import { useRequestEditorStore } from "@/stores/requestEditor";
+import type { ExtractionMethod, Session } from "@/types";
 
 const props = defineProps<{
   session: Session | undefined;
@@ -36,7 +36,8 @@ const loading = ref(false);
 const pollInterval = ref<number | undefined>(undefined);
 
 // Bridge to the response editor for regex highlighting
-const { getResponseEditorView, setResponseSelection, clearResponseSelection } = useRequestEditorStore();
+const { getResponseEditorView, setResponseSelection, clearResponseSelection } =
+  useRequestEditorStore();
 
 const extractionMethods = [
   { label: "Regular Expression", value: "regex" },
@@ -52,13 +53,14 @@ const availableCookies = computed(() => {
 
   const cookies: string[] = [];
   // Look for Set-Cookie headers in the response
-  const setCookieHeader = response.headers["Set-Cookie"] ?? response.headers["set-cookie"];
+  const setCookieHeader =
+    response.headers["Set-Cookie"] ?? response.headers["set-cookie"];
 
   if (setCookieHeader !== undefined && setCookieHeader.length > 0) {
     for (const cookieString of setCookieHeader) {
       // Set-Cookie format: name=value; attributes...
       const [nameValue] = cookieString.split(";");
-      if (nameValue) {
+      if (nameValue !== undefined && nameValue !== "") {
         const [name] = nameValue.trim().split("=");
         if (name !== undefined && name.length > 0 && !cookies.includes(name)) {
           cookies.push(name);
@@ -75,7 +77,9 @@ const availableHeaders = computed(() => {
   if (response === undefined) return [];
 
   return Object.keys(response.headers).filter(
-    (h) => h.toLowerCase() !== "content-length" && h.toLowerCase() !== "transfer-encoding",
+    (h) =>
+      h.toLowerCase() !== "content-length" &&
+      h.toLowerCase() !== "transfer-encoding",
   );
 });
 
@@ -175,6 +179,8 @@ const canStartReplay = computed(() => {
     props.session !== undefined &&
     props.session.storedRequest !== undefined &&
     props.session.extractionConfig !== undefined &&
+    props.session.extractionConfig.pattern !== undefined &&
+    props.session.extractionConfig.pattern !== "" &&
     !isReplaying.value
   );
 });
@@ -236,8 +242,11 @@ const updateRegexSelection = () => {
     const pattern = extractionPattern.value ?? "";
     // Use the response text for regex matching (extraction is done on response)
     const editorView = getResponseEditorView?.();
-    const text = editorView?.state?.doc?.toString?.() ?? props.session?.storedResponse?.rawResponse ?? "";
-    if (!pattern || !text) {
+    const text =
+      editorView?.state?.doc?.toString?.() ??
+      props.session?.storedResponse?.rawResponse ??
+      "";
+    if (pattern === "" || text === "") {
       clearResponseSelection();
       return;
     }
@@ -251,28 +260,35 @@ const updateRegexSelection = () => {
       // Try with 'gd' first (supported in modern browsers)
       re = new RegExp(pattern, "gd");
       usedHasIndices = true;
-    } catch (_) {
+    } catch {
       try {
         // Fallback to 'g' only
         re = new RegExp(pattern, "g");
-      } catch (e) {
+      } catch {
         // invalid regex, clear selection
         clearResponseSelection();
         return;
       }
     }
 
-    const match: any = re.exec(text);
-    if (!match || match.index === undefined) {
+    type RegexMatch = RegExpExecArray & {
+      indices?: Array<[number, number] | undefined>;
+    };
+    const match = re.exec(text) as RegexMatch | undefined;
+    if (match === undefined || match.index === undefined) {
       clearResponseSelection();
       return;
     }
 
-    let from = match.index as number;
-    let to = (match.index as number) + (match[0] as string).length;
+    let from = match.index;
+    let to = match.index + match[0].length;
 
     // Prefer the first capturing group if it truly narrows the selection.
-    if (usedHasIndices && match.indices) {
+    if (
+      usedHasIndices &&
+      match.indices !== undefined &&
+      match.indices.length > 0
+    ) {
       const fullRange = match.indices[0] as [number, number];
       const groupRange = match.indices[1] as [number, number] | undefined;
       if (
@@ -284,20 +300,17 @@ const updateRegexSelection = () => {
         groupRange[1] > groupRange[0]
       ) {
         // Only use the group if it's strictly narrower than the full match
-        if (
-          groupRange[0] > fullRange[0] ||
-          groupRange[1] < fullRange[1]
-        ) {
+        if (groupRange[0] > fullRange[0] || groupRange[1] < fullRange[1]) {
           from = groupRange[0];
           to = groupRange[1];
         }
       }
     } else if (match.length > 1 && typeof match[1] === "string") {
       // Legacy fallback without hasIndices: compute within the matched slice
-      const group = match[1] as string;
-      const relIndex = (match[0] as string).indexOf(group);
+      const group = match[1];
+      const relIndex = match[0].indexOf(group);
       if (relIndex >= 0) {
-        const candidateFrom = (match.index as number) + relIndex;
+        const candidateFrom = match.index + relIndex;
         const candidateTo = candidateFrom + group.length;
         // Only use the group if it doesn't expand beyond the full match
         if (candidateFrom >= from && candidateTo <= to) {
@@ -318,7 +331,11 @@ const updateRegexSelection = () => {
 };
 
 watch(
-  [extractionMethod, extractionPattern, () => props.session?.storedResponse?.rawResponse],
+  [
+    extractionMethod,
+    extractionPattern,
+    () => props.session?.storedResponse?.rawResponse,
+  ],
   () => updateRegexSelection(),
   { immediate: true },
 );

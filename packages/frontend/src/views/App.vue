@@ -12,8 +12,8 @@ import TokenTable from "./components/TokenTable/Container.vue";
 
 import { clearPendingRequest, pendingRequestRef } from "@/index";
 import { useSDK } from "@/plugins/sdk";
-import type { Session } from "@/types";
 import { useRequestEditorStore } from "@/stores/requestEditor";
+import type { Session } from "@/types";
 
 const sdk = useSDK();
 
@@ -23,7 +23,9 @@ const requestEditorStore = useRequestEditorStore();
 
 const currentSession = ref<Session | undefined>(undefined);
 const sessionListKey = ref(0);
-const sessionListRef = ref<InstanceType<typeof SessionList> | null>(null);
+const sessionListRef = ref<{ loadSessions: () => Promise<void> } | undefined>(
+  undefined,
+);
 
 const handleSessionSelect = async (session: Session | undefined) => {
   currentSession.value = session;
@@ -65,19 +67,29 @@ const handlePendingRequest = async () => {
     console.log("[App] Creating session with name:", name);
 
     // Only pass response if it exists to avoid serialization issues
-    const result = pending.response !== undefined
-      ? await sdk.backend.createSession(name, pending.request, pending.response)
-      : await sdk.backend.createSession(name, pending.request);
+    const result =
+      pending.response !== undefined
+        ? await sdk.backend.createSession(
+            name,
+            pending.request,
+            pending.response,
+          )
+        : await sdk.backend.createSession(name, pending.request);
 
     console.log("[App] Create session result:", result);
     if (result.kind === "Ok") {
       currentSession.value = result.value;
       clearPendingRequest();
       sessionListKey.value++;
-      console.log("[App] Session created successfully, key incremented to:", sessionListKey.value);
+      console.log(
+        "[App] Session created successfully, key incremented to:",
+        sessionListKey.value,
+      );
     } else {
       console.error("[App] Failed to create session:", result.error);
-      sdk.window.showToast(`Failed to create session: ${result.error}`, { variant: "error" });
+      sdk.window.showToast(`Failed to create session: ${result.error}`, {
+        variant: "error",
+      });
     }
   } else {
     console.log("[App] No pending request");
@@ -87,10 +99,12 @@ const handlePendingRequest = async () => {
 // Persist the last selected session id whenever it changes
 watch(currentSession, (s) => {
   try {
-    if (s?.id) {
+    if (s?.id !== undefined && s.id !== "") {
       localStorage.setItem(LAST_SESSION_KEY, s.id);
     }
-  } catch {}
+  } catch {
+    // Fail silently - localStorage may not be available
+  }
 });
 
 // Restore the last session when the page is entered or on mount
@@ -99,9 +113,9 @@ const restoreLastSessionIfNeeded = async () => {
     requestEditorStore.setLastSessionReady(false);
     let restored = false;
     // If we already have a session with a request, nothing to do except notifying viewers
-    if (!currentSession.value?.storedRequest) {
+    if (currentSession.value?.storedRequest === undefined) {
       const lastId = localStorage.getItem(LAST_SESSION_KEY);
-      if (lastId) {
+      if (lastId !== null && lastId !== "") {
         const result = await sdk.backend.getSession(lastId);
         if (result.kind === "Ok") {
           currentSession.value = result.value;
@@ -117,9 +131,14 @@ const restoreLastSessionIfNeeded = async () => {
     try {
       // Prefer store-based refresh bus (mirrors quickssrf)
       requestEditorStore.refreshEditors();
-    } catch {}
+    } catch {
+      // Fail silently - refresh may not be needed
+    }
     return restored;
-  } catch {}
+  } catch {
+    // Fail silently - session restore is best-effort
+    return false;
+  }
 };
 
 onMounted(() => {
@@ -128,13 +147,20 @@ onMounted(() => {
   restoreLastSessionIfNeeded();
   try {
     window.addEventListener("sequencer:page-enter", restoreLastSessionIfNeeded);
-  } catch {}
+  } catch {
+    // Fail silently - event listener is optional
+  }
 });
 
 onUnmounted(() => {
   try {
-    window.removeEventListener("sequencer:page-enter", restoreLastSessionIfNeeded);
-  } catch {}
+    window.removeEventListener(
+      "sequencer:page-enter",
+      restoreLastSessionIfNeeded,
+    );
+  } catch {
+    // Fail silently - cleanup is best-effort
+  }
 });
 
 watch(pendingRequestRef, () => {
@@ -267,4 +293,3 @@ watch(pendingRequestRef, () => {
     </Splitter>
   </div>
 </template>
-

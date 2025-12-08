@@ -68,7 +68,7 @@ function gammaCDF(x: number, a: number): number {
     tmp -= (z + 0.5) * Math.log(tmp);
     let ser = 1.00000000019;
     for (let j = 0; j < 6; j++) {
-      ser += c[j] / ++y;
+      ser += c[j]! / ++y;
     }
     return -tmp + Math.log((2.50662827463 * ser) / z);
   };
@@ -114,7 +114,7 @@ function gammaCDF(x: number, a: number): number {
 // Statistical Tests
 // ============================================================================
 
-export function frequencyTest(tokens: string[]): TestResult {
+function frequencyTest(tokens: string[]): TestResult {
   const binary = toBinaryString(tokens);
   const n = binary.length;
 
@@ -154,7 +154,7 @@ export function frequencyTest(tokens: string[]): TestResult {
   };
 }
 
-export function runsTest(tokens: string[]): TestResult {
+function runsTest(tokens: string[]): TestResult {
   const binary = toBinaryString(tokens);
   const n = binary.length;
 
@@ -215,7 +215,7 @@ export function runsTest(tokens: string[]): TestResult {
   };
 }
 
-export function chiSquareTest(tokens: string[]): TestResult {
+function chiSquareTest(tokens: string[]): TestResult {
   const allChars = tokens.join("");
   const n = allChars.length;
 
@@ -263,7 +263,7 @@ export function chiSquareTest(tokens: string[]): TestResult {
   };
 }
 
-export function shannonEntropy(tokens: string[]): TestResult {
+function shannonEntropy(tokens: string[]): TestResult {
   const allChars = tokens.join("");
   const n = allChars.length;
 
@@ -314,7 +314,7 @@ export function shannonEntropy(tokens: string[]): TestResult {
   };
 }
 
-export function characterDistribution(tokens: string[]): TestResult {
+function characterDistribution(tokens: string[]): TestResult {
   const allChars = tokens.join("");
   const n = allChars.length;
 
@@ -368,7 +368,7 @@ export function characterDistribution(tokens: string[]): TestResult {
 // NEW TESTS - Critical for detecting predictable tokens
 // ============================================================================
 
-export function uniquenessTest(tokens: string[]): TestResult {
+function uniquenessTest(tokens: string[]): TestResult {
   const uniqueTokens = new Set(tokens);
   const uniqueCount = uniqueTokens.size;
   const totalCount = tokens.length;
@@ -379,7 +379,8 @@ export function uniquenessTest(tokens: string[]): TestResult {
 
   if (ratio < 0.5) {
     status = "fail";
-    recommendation = "Many duplicate tokens - likely time-based or static generation";
+    recommendation =
+      "Many duplicate tokens - likely time-based or static generation";
   } else if (ratio < 0.95) {
     status = "weak";
     recommendation = "Some duplicate tokens detected";
@@ -411,7 +412,7 @@ export function uniquenessTest(tokens: string[]): TestResult {
   };
 }
 
-export function sequentialPatternTest(tokens: string[]): TestResult {
+function sequentialPatternTest(tokens: string[]): TestResult {
   if (tokens.length < 2) {
     return {
       name: "Sequential Pattern",
@@ -429,8 +430,8 @@ export function sequentialPatternTest(tokens: string[]): TestResult {
   let numericTokens = 0;
 
   for (let i = 1; i < tokens.length; i++) {
-    const prev = parseInt(tokens[i - 1], 10);
-    const curr = parseInt(tokens[i], 10);
+    const prev = parseInt(tokens[i - 1]!, 10);
+    const curr = parseInt(tokens[i]!, 10);
     if (!isNaN(prev) && !isNaN(curr)) {
       numericTokens++;
       if (curr === prev + 1 || curr === prev - 1) {
@@ -444,12 +445,18 @@ export function sequentialPatternTest(tokens: string[]): TestResult {
   let hexTokens = 0;
 
   for (let i = 1; i < tokens.length; i++) {
-    const prev = parseInt(tokens[i - 1], 16);
-    const curr = parseInt(tokens[i], 16);
-    if (!isNaN(prev) && !isNaN(curr) && tokens[i - 1].match(/^[0-9a-fA-F]+$/) && tokens[i].match(/^[0-9a-fA-F]+$/)) {
+    const prev = parseInt(tokens[i - 1]!, 16);
+    const curr = parseInt(tokens[i]!, 16);
+    if (
+      !isNaN(prev) &&
+      !isNaN(curr) &&
+      tokens[i - 1]!.match(/^[0-9a-fA-F]+$/) &&
+      tokens[i]!.match(/^[0-9a-fA-F]+$/)
+    ) {
       hexTokens++;
       const diff = Math.abs(curr - prev);
-      if (diff <= 256) { // Allow small increments
+      if (diff <= 256) {
+        // Allow small increments
         hexSequential++;
       }
     }
@@ -460,12 +467,13 @@ export function sequentialPatternTest(tokens: string[]): TestResult {
   let commonSuffixLen = 0;
 
   if (tokens.length >= 2) {
-    const minLen = Math.min(...tokens.map(t => t.length));
+    const minLen = Math.min(...tokens.map((t) => t.length));
+    const firstToken = tokens[0]!;
 
     // Find common prefix
     for (let i = 0; i < minLen; i++) {
-      const char = tokens[0][i];
-      if (tokens.every(t => t[i] === char)) {
+      const char = firstToken[i];
+      if (tokens.every((t) => t[i] === char)) {
         commonPrefixLen++;
       } else {
         break;
@@ -474,8 +482,8 @@ export function sequentialPatternTest(tokens: string[]): TestResult {
 
     // Find common suffix
     for (let i = 0; i < minLen; i++) {
-      const char = tokens[0][tokens[0].length - 1 - i];
-      if (tokens.every(t => t[t.length - 1 - i] === char)) {
+      const char = firstToken[firstToken.length - 1 - i];
+      if (tokens.every((t) => t[t.length - 1 - i] === char)) {
         commonSuffixLen++;
       } else {
         break;
@@ -487,7 +495,8 @@ export function sequentialPatternTest(tokens: string[]): TestResult {
   const fixedRatio = (commonPrefixLen + commonSuffixLen) / avgLen;
 
   // Calculate overall sequential score
-  const numericRatio = numericTokens > 0 ? numericSequential / numericTokens : 0;
+  const numericRatio =
+    numericTokens > 0 ? numericSequential / numericTokens : 0;
   const hexRatio = hexTokens > 0 ? hexSequential / hexTokens : 0;
   const sequentialRatio = Math.max(numericRatio, hexRatio, fixedRatio);
 
@@ -521,7 +530,7 @@ export function sequentialPatternTest(tokens: string[]): TestResult {
   };
 }
 
-export function lengthConsistencyTest(tokens: string[]): TestResult {
+function lengthConsistencyTest(tokens: string[]): TestResult {
   if (tokens.length === 0) {
     return {
       name: "Length Consistency",
@@ -534,14 +543,16 @@ export function lengthConsistencyTest(tokens: string[]): TestResult {
     };
   }
 
-  const lengths = tokens.map(t => t.length);
+  const lengths = tokens.map((t) => t.length);
   const uniqueLengths = new Set(lengths);
   const minLen = Math.min(...lengths);
   const maxLen = Math.max(...lengths);
   const avgLen = lengths.reduce((a, b) => a + b, 0) / lengths.length;
 
   // Length variation (0 = all same length, 1 = highly variable)
-  const variance = lengths.reduce((sum, l) => sum + Math.pow(l - avgLen, 2), 0) / lengths.length;
+  const variance =
+    lengths.reduce((sum, l) => sum + Math.pow(l - avgLen, 2), 0) /
+    lengths.length;
   const stdDev = Math.sqrt(variance);
   const cv = avgLen > 0 ? stdDev / avgLen : 0;
 
@@ -571,7 +582,7 @@ export function lengthConsistencyTest(tokens: string[]): TestResult {
   };
 }
 
-export function characterSetTest(tokens: string[]): TestResult {
+function characterSetTest(tokens: string[]): TestResult {
   const allChars = tokens.join("");
   const uniqueChars = new Set(allChars);
   const charSet = Array.from(uniqueChars).sort().join("");
@@ -608,7 +619,8 @@ export function characterSetTest(tokens: string[]): TestResult {
 
   if (charset === "numeric") {
     status = "fail";
-    recommendation = "Numeric-only tokens have low entropy - use alphanumeric or base64";
+    recommendation =
+      "Numeric-only tokens have low entropy - use alphanumeric or base64";
   } else if (charset === "hex" && uniqueChars.size < 16) {
     status = "weak";
     recommendation = "Limited hex characters - not using full range";
@@ -628,7 +640,7 @@ export function characterSetTest(tokens: string[]): TestResult {
   };
 }
 
-export function timeCorrelationTest(tokens: string[]): TestResult {
+function timeCorrelationTest(tokens: string[]): TestResult {
   // Look for time-based patterns in tokens
   // Check for common time-related substrings or patterns
 
@@ -663,7 +675,11 @@ export function timeCorrelationTest(tokens: string[]): TestResult {
     }
 
     // Check for UUID1 pattern (contains timestamp)
-    if (token.match(/^[0-9a-f]{8}-[0-9a-f]{4}-1[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+    if (
+      token.match(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-1[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      )
+    ) {
       timePatterns++;
     }
   }
@@ -765,7 +781,7 @@ export function calculatePredictabilityScore(tests: TestResult[]): number {
   let weights = 0;
 
   const testWeights: Record<string, number> = {
-    "Uniqueness": 25,
+    Uniqueness: 25,
     "Sequential Pattern": 25,
     "Shannon Entropy": 15,
     "Character Set": 10,
@@ -791,7 +807,9 @@ export function calculatePredictabilityScore(tests: TestResult[]): number {
   return weights > 0 ? Math.round((score / weights) * 100) : 0;
 }
 
-export function getSecurityRating(score: number): "secure" | "moderate" | "weak" | "critical" {
+export function getSecurityRating(
+  score: number,
+): "secure" | "moderate" | "weak" | "critical" {
   if (score <= 10) return "secure";
   if (score <= 30) return "moderate";
   if (score <= 60) return "weak";
@@ -809,8 +827,8 @@ export function generateRecommendation(
 
   if (rating === "critical") {
     const criticalIssues = findings
-      .filter(f => f.impact === "critical")
-      .map(f => f.message)
+      .filter((f) => f.impact === "critical")
+      .map((f) => f.message)
       .join("; ");
     return `CRITICAL: Token is highly predictable and vulnerable to attack. ${criticalIssues}. Immediate remediation required.`;
   }
@@ -830,9 +848,10 @@ export function detectCharacterSet(tokens: string[]): {
   const allChars = tokens.join("");
   const uniqueChars = new Set(allChars);
   const charSet = Array.from(uniqueChars).sort().join("");
-  const averageLength = tokens.length > 0
-    ? tokens.reduce((sum, t) => sum + t.length, 0) / tokens.length
-    : 0;
+  const averageLength =
+    tokens.length > 0
+      ? tokens.reduce((sum, t) => sum + t.length, 0) / tokens.length
+      : 0;
 
   let charset = "mixed";
 
